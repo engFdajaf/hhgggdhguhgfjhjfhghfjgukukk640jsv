@@ -16467,6 +16467,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, (response, error) -> {
             updatingState = false;
             if (error == null) {
+                mogramStateFailures = 0;
                 TLRPC.TL_updates_state res = (TLRPC.TL_updates_state) response;
                 getMessagesStorage().setLastDateValue(res.date);
                 getMessagesStorage().setLastPtsValue(res.pts);
@@ -16478,11 +16479,27 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().saveDiffParams(getMessagesStorage().getLastSeqValue(), getMessagesStorage().getLastPtsValue(), getMessagesStorage().getLastDateValue(), getMessagesStorage().getLastQtsValue());
             } else {
                 if (error.code != 401) {
+                    mogramStateFailures++;
+                    if (mogramStateFailures >= 5) {
+                        // MoGram PRO: server keeps rejecting updates.getState (e.g. bot
+                        // sessions) — seed a minimal state so the app starts instead of
+                        // retrying the same failing request forever.
+                        mogramStateFailures = 0;
+                        FileLog.e("MoGram: updates.getState failed " + error.code + " " + error.text + " — seeding minimal state");
+                        getMessagesStorage().setLastDateValue(getConnectionsManager().getCurrentTime());
+                        getMessagesStorage().setLastPtsValue(1);
+                        getMessagesStorage().setLastSeqValue(1);
+                        getMessagesStorage().setLastQtsValue(1);
+                        getMessagesStorage().saveDiffParams(1, 1, getConnectionsManager().getCurrentTime(), 1);
+                        return;
+                    }
                     loadCurrentState();
                 }
             }
         });
     }
+
+    private int mogramStateFailures;
 
     private int getUpdateSeq(TLRPC.Updates updates) {
         if (updates instanceof TLRPC.TL_updatesCombined) {

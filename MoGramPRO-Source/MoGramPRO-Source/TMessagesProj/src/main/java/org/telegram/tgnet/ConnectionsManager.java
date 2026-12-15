@@ -1195,10 +1195,42 @@ public class ConnectionsManager extends BaseController {
                 return;
             }
             isUpdating = value;
+            if (value) {
+                scheduleUpdatingWatchdog();
+            } else {
+                cancelUpdatingWatchdog();
+            }
             if (connectionState == ConnectionStateConnected) {
                 AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
             }
         });
+    }
+
+    private Runnable updatingWatchdog;
+
+    // MoGram PRO: if a difference request hangs (no response, no error — e.g. bot
+    // sessions the server never answers), the overlay stays on "Updating" forever.
+    // Force-clear it after a safe timeout so the app always recovers.
+    private void scheduleUpdatingWatchdog() {
+        cancelUpdatingWatchdog();
+        updatingWatchdog = () -> {
+            if (isUpdating) {
+                FileLog.e("MoGram: connection stuck in Updating for 45s — forcing isUpdating=false");
+                isUpdating = false;
+                updatingWatchdog = null;
+                if (connectionState == ConnectionStateConnected) {
+                    AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+                }
+            }
+        };
+        AndroidUtilities.runOnUIThread(updatingWatchdog, 45000);
+    }
+
+    private void cancelUpdatingWatchdog() {
+        if (updatingWatchdog != null) {
+            AndroidUtilities.cancelRunOnUIThread(updatingWatchdog);
+            updatingWatchdog = null;
+        }
     }
 
     @SuppressLint("NewApi")
