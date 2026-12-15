@@ -364,42 +364,68 @@ object MoGramAutoPost {
         while (t.log.size > 20) t.log.removeAt(t.log.size - 1)
     }
 
+    @JvmStatic
+    fun sendNow(taskId: Long) {
+        val t = getTask(taskId) ?: return
+        if (!UserConfig.getInstance(t.account).isClientActivated) return
+        addLog(t, "manual send requested")
+        runOnUi { runTask(t) }
+    }
+
     private fun runTask(task: Task) {
         val account = task.account
         if (!UserConfig.getInstance(account).isClientActivated) return
         ensureLoaded()
-        var unresolved = 0
+        val unresolvedInputs = ArrayList<String>()
         synchronized(lock) {
             for (tr in task.targets) {
                 if (tr.dialogId != 0L) continue
-                val resolved = tryResolveCached(tr, account)
-                if (resolved) continue
-                unresolved++
+                if (!tryResolveCached(tr, account)) unresolvedInputs.add(tr.input)
             }
         }
-        if (unresolved == 0) {
+        if (unresolvedInputs.isEmpty()) {
             deliver(task)
-        } else {
-            val mc = MessagesController.getInstance(account)
-            var remaining = unresolved
-            val snapshot = ArrayList(task.targets)
-            for (tr in snapshot) {
-                if (tr.dialogId != 0L) continue
-                val name = extractUsername(tr.input)
-                if (name == null) {
-                    remaining--
-                    continue
-                }
-                mc.userNameResolver.resolve(name, Utilities.Callback<Long> { peerId ->
-                    if (peerId != null && peerId != 0L) {
-                        synchronized(lock) { tr.dialogId = peerId }
-                    }
-                    remaining--
-                    if (remaining <= 0) runOnUi { deliver(task) }
-                })
-            }
-            if (remaining <= 0) runOnUi { deliver(task) }
+            return
         }
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val remaining = java.util.concurrent.atomic.AtomicInteger(unresolvedInputs.size)
+        val finish = Runnable {
+            if (finished.compareAndSet(false, true)) {
+                deliver(task)
+            }
+        }
+        val mc = MessagesController.getInstance(account)
+        for (input in unresolvedInputs) {
+            val name = extractUsername(input)
+            if (name == null) {
+                synchronized(lock) { task.lastError = "unresolved target: " + input }
+                addLog(task, "cannot resolve target: " + input)
+                if (remaining.decrementAndGet() <= 0) runOnUi(finish)
+                continue
+            }
+            mc.userNameResolver.resolve(name, Utilities.Callback<Long> { peerId ->
+                if (peerId != null && peerId != 0L) {
+                    synchronized(lock) {
+                        val tr = task.targets.firstOrNull { it.input == input }
+                        if (tr != null) {
+                            tr.dialogId = peerId
+                            tr.title = input
+                        }
+                    }
+                } else {
+                    synchronized(lock) { task.lastError = "unresolved target: " + input }
+                    addLog(task, "cannot resolve target: " + input)
+                }
+                if (remaining.decrementAndGet() <= 0) runOnUi(finish)
+            })
+        }
+        if (remaining.get() <= 0) runOnUi(finish)
+        handler.postDelayed({
+            if (!finished.get()) {
+                addLog(task, "username resolution timeout -> sending to resolved targets")
+                runOnUi(finish)
+            }
+        }, 8000L)
     }
 
     private fun tryResolveCached(tr: Target, account: Int): Boolean {
@@ -420,11 +446,13 @@ object MoGramAutoPost {
         val smh = SendMessagesHelper.getInstance(account)
         var sent = 0
         var failed = 0
+        val failedTargets = ArrayList<String>()
         val targets = ArrayList(task.targets)
         for (tr in targets) {
             val dialogId = tr.dialogId
             if (dialogId == 0L) {
                 failed++
+                if (!failedTargets.contains(tr.input)) failedTargets.add(tr.input)
                 continue
             }
             for (msg in task.messages) {
@@ -445,6 +473,7 @@ object MoGramAutoPost {
                         val f = File(msg.path)
                         if (!f.exists()) {
                             failed++
+                            addLog(task, "media file missing: " + msg.path)
                             continue
                         }
                         val info = SendMessagesHelper.SendingMediaInfo()
@@ -472,7 +501,11 @@ object MoGramAutoPost {
         synchronized(lock) {
             task.sentCount += sent
             task.lastSent = System.currentTimeMillis()
-            task.lastError = if (failed > 0) "failed: $failed" else ""
+            task.lastError = when {
+                failedTargets.isNotEmpty() -> "unresolved: " + failedTargets.joinToString(", ")
+                failed > 0 -> "failed: $failed"
+                else -> ""
+            }
             addLog(task, "sent $sent message(s) to ${targets.size} target(s)" + if (failed > 0) ", failed $failed" else "")
         }
         save()

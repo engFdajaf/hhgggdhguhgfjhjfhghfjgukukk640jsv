@@ -38,7 +38,7 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
     private enum class Setting {
         EDIT_TARGETS, OPEN_CHAT,
         PICK_TIME, INTERVAL_VALUE, INTERVAL_UNIT, REPEATS,
-        SIGNATURE, MISSED, ENABLED, SILENT, SAVE
+        SIGNATURE, MISSED, ENABLED, SILENT, TEST, SAVE
     }
 
     private companion object {
@@ -211,7 +211,10 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
             subtext = getString(R.string.MoGramAutoPostMissedHint),
             prioritizeTitleOverValue = true))
 
-        // ===== save =====
+        // ===== send / save =====
+        items.add(uButton(Setting.TEST, getString(R.string.MoGramAutoPostSendNow),
+            R.drawable.msg_send,
+            subtext = getString(R.string.MoGramAutoPostSendNowHint)))
         val saveItem = UItem.asButton(sid(Setting.SAVE), R.drawable.msg_saved, getString(R.string.MoGramAutoPostSave))
         saveItem.accent = true
         items.add(saveItem)
@@ -246,7 +249,13 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
                 item.setChecked(silent)
                 listView.adapter?.update(false)
             }
-            item.id == sid(Setting.SAVE) -> saveTask()
+            item.id == sid(Setting.TEST) -> sendTestNow()
+            item.id == sid(Setting.SAVE) -> {
+                if (saveTaskInternal() != 0L) {
+                    showBulletin(getString(R.string.MoGramAutoPostSaved))
+                    AndroidUtilities.runOnUIThread({ finishFragment() }, 400)
+                }
+            }
         }
     }
 
@@ -379,25 +388,38 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
 
     // ---------- save ----------
 
-    private fun saveTask() {
+    private fun sendTestNow() {
+        val id = saveTaskInternal()
+        if (id != 0L) {
+            MoGramAutoPost.sendNow(id)
+            showBulletin(getString(R.string.MoGramAutoPostSendNowDone))
+        }
+    }
+
+    private fun saveTask(): Long = saveTaskInternal()
+
+    private fun saveTaskInternal(): Long {
         if (targets.isEmpty()) {
             showBulletin(getString(R.string.MoGramAutoPostNeedTargets))
-            return
+            return 0
         }
         if (messages.isEmpty()) {
             showBulletin(getString(R.string.MoGramAutoPostNeedMessages))
-            return
+            return 0
         }
         val interval = if ("interval" == mode) intervalMs() else 0L
         if ("once" == mode && times.isEmpty()) {
             showBulletin(getString(R.string.MoGramAutoPostNeedSchedule))
-            return
+            return 0
         }
         if ("interval" == mode && interval <= 0) {
             showBulletin(getString(R.string.MoGramAutoPostNeedSchedule))
-            return
+            return 0
         }
 
+        if (!MoGramAutoPost.isMasterEnabled()) {
+            MoGramAutoPost.setMasterEnabled(true)
+        }
         val task = MoGramAutoPost.Task()
         task.id = if (taskId != 0L) taskId else MoGramAutoPost.newId()
         task.account = currentAccount
@@ -419,7 +441,6 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
         task.nextRun = 0
 
         MoGramAutoPost.putTask(task)
-        showBulletin(getString(R.string.MoGramAutoPostSaved))
-        AndroidUtilities.runOnUIThread({ finishFragment() }, 400)
+        return task.id
     }
 }
