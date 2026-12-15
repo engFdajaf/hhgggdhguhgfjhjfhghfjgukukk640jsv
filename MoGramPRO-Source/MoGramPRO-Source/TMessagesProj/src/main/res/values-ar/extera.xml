@@ -681,7 +681,10 @@
     <string name="MoGramAutoPostSpecificTime">وقت محدد</string>
     <string name="MoGramAutoPostIntervalMode">تكرار دوري</string>
     <string name="MoGramAutoPostPickTime">اختيار التاريخ والوقت</string>
+    <string name="MoGramAutoPostPickTimeHint">تُنفَّذ المهمة في كل وقت تضيفه هنا</string>
     <string name="MoGramAutoPostNoTimes">لم يتم تحديد مواعيد بعد.</string>
+    <string name="MoGramAutoPostDeleteMessageHint">اضغط على أي رسالة لإزالتها من المهمة.</string>
+    <string name="MoGramAutoPostOpenChatSub">يفتح محرر تليجرام الكامل — لا يُرسل شيء فعلياً</string>
     <string name="MoGramAutoPostEvery">كل</string>
     <string name="MoGramAutoPostMinutes">دقيقة</string>
     <string name="MoGramAutoPostHours">ساعة</string>
@@ -691,7 +694,9 @@
     <string name="MoGramAutoPostEnabledTask">المهمة مفعّلة</string>
     <string name="MoGramAutoPostSilent">إرسال صامت</string>
     <string name="MoGramAutoPostSignature">توقيع تلقائي (اختياري)</string>
+    <string name="MoGramAutoPostSignatureHint">يُضاف أسفل كل رسالة من رسائل هذه المهمة</string>
     <string name="MoGramAutoPostMissed">عند فوات الموعد</string>
+    <string name="MoGramAutoPostMissedHint">ماذا يحدث إذا مرّ الموعد والتطبيق مغلق</string>
     <string name="MoGramAutoPostMissedSend">إرسال عند أقرب فتح</string>
     <string name="MoGramAutoPostMissedSkip">تجاهل</string>
     <string name="MoGramAutoPostSave">حفظ المهمة</string>

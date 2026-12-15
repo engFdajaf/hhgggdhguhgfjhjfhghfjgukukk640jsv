@@ -36,7 +36,7 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
     BasePreferencesActivity() {
 
     private enum class Setting {
-        EDIT_TARGETS, OPEN_CHAT, ADD_TEXT,
+        EDIT_TARGETS, OPEN_CHAT,
         PICK_TIME, INTERVAL_VALUE, INTERVAL_UNIT, REPEATS,
         SIGNATURE, MISSED, ENABLED, SILENT, SAVE
     }
@@ -106,16 +106,16 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
         if (liveTask != null) {
             items.add(UItem.asHeader(getString(R.string.MoGramAutoPostStatusHeader)))
             if (liveTask.sentCount > 0) {
-                items.add(UItem.asButton(0, getString(R.string.MoGramAutoPostStatSent),
+                items.add(UItem.asButton(0, R.drawable.msg_check_s, getString(R.string.MoGramAutoPostStatSent),
                     Integer.toString(liveTask.sentCount)))
             }
             if (liveTask.nextRun > 0) {
-                items.add(UItem.asButton(0, getString(R.string.MoGramAutoPostStatNext),
+                items.add(UItem.asButton(0, R.drawable.msg_calendar, getString(R.string.MoGramAutoPostStatNext),
                     df.format(Date(liveTask.nextRun))))
             }
             if (liveTask.lastError.isNotBlank()) {
                 val err = liveTask.lastError.trim()
-                items.add(UItem.asButton(0, getString(R.string.MoGramAutoPostLastErr),
+                items.add(UItem.asButton(0, R.drawable.msg_warning, getString(R.string.MoGramAutoPostLastErr),
                     if (err.length > 40) err.substring(0, 40) + "…" else err))
             }
             items.add(UItem.asShadow(getString(R.string.MoGramAutoPostHeroDesc)))
@@ -124,24 +124,31 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
         // ===== targets =====
         items.add(UItem.asHeader(getString(R.string.MoGramAutoPostTargets)))
         items.add(uButton(Setting.EDIT_TARGETS, getString(R.string.MoGramAutoPostManageTargets),
-            value = targets.size.toString()))
-        items.add(UItem.asShadow(getString(R.string.MoGramAutoPostTargetsHint)))
+            R.drawable.msg_channel,
+            subtext = getString(R.string.MoGramAutoPostTargetsHint),
+            prioritizeTitleOverValue = true))
 
         // ===== messages =====
         items.add(UItem.asHeader(getString(R.string.MoGramAutoPostMessages) + " (" + messages.size + ")"))
-        items.add(uButton(Setting.OPEN_CHAT, getString(R.string.MoGramAutoPostOpenChat)))
-        items.add(uButton(Setting.ADD_TEXT, "＋  " + getString(R.string.MoGramAutoPostAddText)))
+        items.add(uButton(Setting.OPEN_CHAT, getString(R.string.MoGramAutoPostOpenChat),
+            R.drawable.msg_add,
+            subtext = getString(R.string.MoGramAutoPostOpenChatSub)))
         for ((index, msg) in messages.withIndex()) {
             val preview = if ("text" == msg.type) {
                 val p = msg.text.trim().lines().firstOrNull() ?: ""
-                "📝 " + if (p.length > 36) p.substring(0, 36) + "…" else p
+                if (p.length > 36) p.substring(0, 36) + "…" else p
             } else {
                 val n = msg.path.substringAfterLast('/')
-                "🖼 " + if (n.length > 36) n.substring(0, 36) + "…" else n
+                if (n.length > 36) n.substring(0, 36) + "…" else n
             }
-            items.add(UItem.asButton(MSG_FIRST + index, preview))
+            val icon = if ("text" == msg.type) R.drawable.msg_message else R.drawable.msg_media
+            items.add(UItem.asButton(MSG_FIRST + index, icon, preview))
         }
-        items.add(UItem.asShadow(getString(R.string.MoGramAutoPostOpenChatHint)))
+        if (messages.isEmpty()) {
+            items.add(UItem.asShadow(getString(R.string.MoGramAutoPostOpenChatHint)))
+        } else {
+            items.add(UItem.asShadow(getString(R.string.MoGramAutoPostDeleteMessageHint)))
+        }
 
         // ===== schedule =====
         items.add(UItem.asHeader(getString(R.string.MoGramAutoPostSchedule)))
@@ -153,9 +160,11 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
             listView.adapter?.update(true)
         })
         if ("once" == mode) {
-            items.add(uButton(Setting.PICK_TIME, "📅  " + getString(R.string.MoGramAutoPostPickTime)))
+            items.add(uButton(Setting.PICK_TIME, getString(R.string.MoGramAutoPostPickTime),
+                R.drawable.msg_calendar,
+                subtext = getString(R.string.MoGramAutoPostPickTimeHint)))
             for ((index, time) in times.withIndex()) {
-                items.add(UItem.asButton(TIME_FIRST + index, "⏰  " + df.format(Date(time))))
+                items.add(UItem.asButton(TIME_FIRST + index, R.drawable.msg_calendar, df.format(Date(time))))
             }
             if (times.isEmpty()) {
                 items.add(UItem.asShadow(getString(R.string.MoGramAutoPostNoTimes)))
@@ -187,22 +196,31 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
 
         // ===== options =====
         items.add(UItem.asHeader(getString(R.string.MoGramAutoPostOptions)))
-        items.add(uCheck(Setting.ENABLED, getString(R.string.MoGramAutoPostEnabledTask), enabled))
-        items.add(uCheck(Setting.SILENT, getString(R.string.MoGramAutoPostSilent), silent))
+        items.add(uCheck(Setting.ENABLED, getString(R.string.MoGramAutoPostEnabledTask), enabled,
+            icon = R.drawable.msg_notifications))
+        items.add(uCheck(Setting.SILENT, getString(R.string.MoGramAutoPostSilent), silent,
+            icon = R.drawable.msg_mute))
         items.add(uButton(Setting.SIGNATURE, getString(R.string.MoGramAutoPostSignature),
-            value = signature.ifBlank { "—" }))
+            R.drawable.msg_edit,
+            value = signature.ifBlank { "—" },
+            subtext = getString(R.string.MoGramAutoPostSignatureHint),
+            prioritizeTitleOverValue = true))
         items.add(uButton(Setting.MISSED, getString(R.string.MoGramAutoPostMissed),
-            value = getString(if ("send" == missedAction) R.string.MoGramAutoPostMissedSend else R.string.MoGramAutoPostMissedSkip)))
+            R.drawable.menu_feature_hourglass,
+            value = getString(if ("send" == missedAction) R.string.MoGramAutoPostMissedSend else R.string.MoGramAutoPostMissedSkip),
+            subtext = getString(R.string.MoGramAutoPostMissedHint),
+            prioritizeTitleOverValue = true))
 
         // ===== save =====
-        items.add(UItem.asButton(sid(Setting.SAVE), "💾  " + getString(R.string.MoGramAutoPostSave)))
+        val saveItem = UItem.asButton(sid(Setting.SAVE), R.drawable.msg_saved, getString(R.string.MoGramAutoPostSave))
+        saveItem.accent = true
+        items.add(saveItem)
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         when {
             item.id == sid(Setting.EDIT_TARGETS) -> showTargetsDialog()
             item.id == sid(Setting.OPEN_CHAT) -> startComposerCapture()
-            item.id == sid(Setting.ADD_TEXT) -> showAddTextDialog()
             item.id in MSG_FIRST until MSG_FIRST + messages.size -> {
                 val index = item.id - MSG_FIRST
                 confirmRemoveMessage(index)
@@ -256,36 +274,6 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
             .setPositiveButton(getString(R.string.MoGramAutoPostSave)) { _, _ ->
                 targets = ArrayList(input.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() })
                 listView.adapter?.update(true)
-            }
-            .setNegativeButton(getString(R.string.Cancel), null)
-            .show()
-    }
-
-    private fun showAddTextDialog() {
-        val activity = parentActivity ?: return
-        val input = EditText(activity)
-        input.minLines = 3
-        input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f)
-        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack))
-        input.background = null
-        input.gravity = android.view.Gravity.TOP or android.view.Gravity.START
-        val holder = LinearLayout(activity)
-        holder.orientation = LinearLayout.VERTICAL
-        val pad = AndroidUtilities.dp(20f)
-        holder.setPadding(pad, pad / 2, pad, 0)
-        holder.addView(input, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        AlertDialog.Builder(activity)
-            .setTitle(getString(R.string.MoGramAutoPostAddText))
-            .setView(holder)
-            .setPositiveButton(getString(R.string.MoGramAutoPostAdd)) { _, _ ->
-                val text = input.text.toString()
-                if (text.isNotBlank()) {
-                    val m = MoGramAutoPost.Msg()
-                    m.type = "text"
-                    m.text = text
-                    messages.add(m)
-                    listView.adapter?.update(true)
-                }
             }
             .setNegativeButton(getString(R.string.Cancel), null)
             .show()

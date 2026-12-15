@@ -1753,7 +1753,10 @@
     <string name="MoGramAutoPostSpecificTime">Specific time</string>
     <string name="MoGramAutoPostIntervalMode">Repeat interval</string>
     <string name="MoGramAutoPostPickTime">Pick date &amp; time</string>
+    <string name="MoGramAutoPostPickTimeHint">The task fires at every time you add</string>
     <string name="MoGramAutoPostNoTimes">No times set yet.</string>
+    <string name="MoGramAutoPostDeleteMessageHint">Tap a message to remove it from the task.</string>
+    <string name="MoGramAutoPostOpenChatSub">Opens the full Telegram composer — nothing is sent</string>
     <string name="MoGramAutoPostEvery">Every</string>
     <string name="MoGramAutoPostMinutes">minutes</string>
     <string name="MoGramAutoPostHours">hours</string>
@@ -1763,7 +1766,9 @@
     <string name="MoGramAutoPostEnabledTask">Task enabled</string>
     <string name="MoGramAutoPostSilent">Send silently</string>
     <string name="MoGramAutoPostSignature">Auto signature (optional)</string>
+    <string name="MoGramAutoPostSignatureHint">Appended below every message of this task</string>
     <string name="MoGramAutoPostMissed">If missed</string>
+    <string name="MoGramAutoPostMissedHint">What to do when a scheduled time passes while the app is closed</string>
     <string name="MoGramAutoPostMissedSend">send on next launch</string>
     <string name="MoGramAutoPostMissedSkip">skip</string>
     <string name="MoGramAutoPostSave">Save task</string>

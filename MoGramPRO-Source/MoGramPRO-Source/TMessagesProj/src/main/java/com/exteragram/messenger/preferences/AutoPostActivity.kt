@@ -60,7 +60,7 @@ class AutoPostActivity : BasePreferencesActivity() {
         for ((index, task) in tasks.withIndex()) {
             val status = getString(if (task.enabled) R.string.MoGramAutoPostStatusOn else R.string.MoGramAutoPostStatusOff)
             val parts = ArrayList<String>()
-            parts.add((if (task.enabled) "● " else "○ ") + status)
+            parts.add(status)
             parts.add(AutoPostActivity.scheduleDescription(task, df))
             if (task.enabled && task.nextRun > 0) {
                 parts.add(LocaleController.formatString(R.string.MoGramAutoPostTaskNextFmt, df.format(Date(task.nextRun))))
@@ -84,7 +84,9 @@ class AutoPostActivity : BasePreferencesActivity() {
             item.accent = task.enabled
             items.add(item)
         }
-        items.add(UItem.asButton(Setting.ADD_TASK.ordinal + 1, "＋  " + getString(R.string.MoGramAutoPostAddTask)))
+        val addTaskItem = UItem.asButton(Setting.ADD_TASK.ordinal + 1, R.drawable.msg_add, getString(R.string.MoGramAutoPostAddTask))
+        addTaskItem.accent = true
+        items.add(addTaskItem)
         if (tasks.isEmpty()) {
             items.add(UItem.asShadow(getString(R.string.MoGramAutoPostEmpty)))
         }
