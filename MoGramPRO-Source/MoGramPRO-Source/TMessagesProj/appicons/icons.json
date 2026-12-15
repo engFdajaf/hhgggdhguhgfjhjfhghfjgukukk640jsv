@@ -1,0 +1,112 @@
+{
+  "icons": [
+    {
+      "id": "default",
+      "resource": "ic_launcher",
+      "component": "DefaultIcon",
+      "titleRes": "AppIconDefault",
+      "descriptionRes": "AppIconDefaultInfo",
+      "background": "#24A1DE",
+      "round": true,
+      "author": "mogram",
+      "authorName": "MoGram Lite"
+    },
+    {
+      "id": "mole",
+      "title": "Mole",
+      "author": "whatwherewhywhen"
+    },
+    {
+      "id": "echpochmak",
+      "title": "Echpochmak",
+      "author": "whatwherewhywhen"
+    },
+    {
+      "id": "avatar",
+      "title": "Avatar",
+      "author": "cIick_cIack"
+    },
+    {
+      "id": "candy",
+      "title": "Candy",
+      "author": "impulz3"
+    },
+    {
+      "id": "guitar",
+      "title": "Guitar",
+      "author": "nekto_nkt"
+    },
+    {
+      "id": "sus",
+      "titleRes": "AppIconSus",
+      "background": "@color/ic_background_sus",
+      "author": "MilesBlooper"
+    },
+    {
+      "id": "frog",
+      "title": "Frog",
+      "author": "cIick_cIack"
+    },
+    {
+      "id": "hamster",
+      "title": "Hamster",
+      "author": "whatwherewhywhen"
+    },
+    {
+      "id": "sponge",
+      "title": "Sponge",
+      "author": "nneeuurr"
+    },
+    {
+      "id": "flappy",
+      "title": "Flappy",
+      "author": "nneeuurr"
+    },
+    {
+      "id": "nyan_cat",
+      "title": "Nyan Cat",
+      "author": "n1ksly"
+    },
+    {
+      "id": "fish",
+      "title": "Fish",
+      "author": "whatwherewhywhen"
+    },
+    {
+      "id": "psychosis",
+      "title": "Psychosis",
+      "author": "cIick_cIack"
+    },
+    {
+      "id": "xp",
+      "title": "XP",
+      "author": "weizoqq"
+    },
+    {
+      "id": "nasa",
+      "title": "NASA",
+      "author": "cIick_cIack"
+    },
+    {
+      "id": "jellyfish",
+      "title": "Jellyfish",
+      "author": "whatwherewhywhen"
+    },
+    {
+      "id": "human",
+      "title": "Human",
+      "author": "cIick_cIack"
+    },
+    {
+      "id": "osu",
+      "title": "osu!",
+      "author": "ataeshi"
+    },
+    {
+      "id": "google26",
+      "title": "Google ’26",
+      "background": "@color/white",
+      "author": "Slucket"
+    }
+  ]
+}

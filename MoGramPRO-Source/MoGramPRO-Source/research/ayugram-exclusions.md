@@ -1,0 +1,26 @@
+# AyuGram4A — Manage Exclusions / Edited and Deleted Messages
+
+## الخلاصة المدعومة بالكود
+المستودع الرسمي هو [AyuGram/AyuGram4A](https://github.com/AyuGram/AyuGram4A)، والنسخة التي راجعتها على الفرع `rewrite`، commit `7013145676d36d82ee13c02a89f72097b7490dcd`. ما لقيتش في التنفيذ الرسمي شاشة أو قائمة لإضافة/حذف استثناءات حسب محادثة أو مستخدم لسجل المحذوف/المعدل. الموجود عالميًا مفتاحان مستقلان: حفظ الرسائل المحذوفة (`saveDeletedMessages`) وحفظ تاريخ التعديلات (`saveMessagesHistory`). كل واحد بيتطبق على كل الدردشات، مع استثناء مشترك للبوتات عن طريق `saveForBots`؛ لو بيانات المستخدم مش موجودة، الدالتان تسمحان بالحفظ. لذلك ماينفعش استنتاج إن المستخدم يقدر يستثني محادثات بعينها من الصورة وحدها.
+
+في صفحة AyuGram الرئيسية، الصفّان هما `SaveDeletedMessages` و`SaveMessagesHistory`، والتبديل يحفظ كل مفتاح منفصلًا. [AyuGramPreferencesActivity.java، الأسطر 101–105 و246–253 و410–413](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/ui/preferences/AyuGramPreferencesActivity.java)
+
+## النطاقات
+- **الحذف والتحرير:** نطاقان منفصلان بمفتاحين عامّين؛ `saveDeletedMessageFor` و`saveEditedMessageFor` يفحصان مفتاح كل ميزة ثم يطبّقان `saveForBots`. [AyuConfig.java، الأسطر 31–32 و82–83 و146–170](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConfig.java)
+- **الوسائط:** تطبيق المحذوف/المعدل يمرر بيانات الوسائط إلى مخزن الرسائل المحفوظة، لكن خيارات حفظ الوسائط الأخرى خاصة بفئات محادثات (خاص، قناة عامة/خاصة، مجموعة عامة/خاصة) في `MessageSavingPreferencesActivity` و`AyuConfig`؛ لا يوجد في الكود الذي راجعته ربطها كقواعد استثناءات منفصلة لسجل التعديلات أو الحذف. [AyuMessagesController.java، الأسطر 103–125 و155–171](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java)؛ [AyuConfig.java، الأسطر 34–42 و86–92](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConfig.java)
+- **القراءة وآخر ظهور:** دي إعدادات Ghost مختلفة، مثل `sendReadPackets` و`sendOnlinePackets`، ومخزنة كإعدادات عامة؛ ما شفتش في هذه المسارات اختيار استثناء حسب دردشة. ما أعممش ده على سلوك كل الشبكة خارج المسارات المفحوصة. [AyuConfig.java، الأسطر 26–29 و72–75](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConfig.java)؛ [AyuGramPreferencesActivity.java، الأسطر 203–211 و443–446](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/ui/preferences/AyuGramPreferencesActivity.java)
+
+## التخزين ونقاط التنفيذ
+قيم الخيارات محفوظة في Android `SharedPreferences` باسم `ayuconfig`، وواجهة التبديل تستعمل `Editor.putBoolean(...).apply()`؛ الإعداد الافتراضي للمفتاحين `true`. [AyuConfig.java، الأسطر 69–83](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConfig.java)
+
+السجلات نفسها تُكتب عبر Room DAOs من `AyuMessagesController`: قبل الكتابة يتحقق من دالة السماح المناسبة، ثم يُدرج النسخة أو الرسالة المحذوفة. إنشاء قاعدة Ayu يتم باسم `AyuConstants.AYU_DATABASE` مع `fallbackToDestructiveMigration()`؛ ده تخزين محلي مستقل عن مفاتيح الإعدادات، والكود ده لا يثبت مزامنة قواعد الاستثناءات أو التاريخ مع حساب تيليجرام. [AyuMessagesController.java، الأسطر 88–91 و132–173](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java)؛ [AyuData.java، الأسطر 27–35](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/database/AyuData.java)
+
+نقاط الربط المهمة للفورك: `MessagesController.deleteMessages` يعترض مسار الحذف في مواضع TTL/secret، وخطاف طلبات تحديث الخادم يلتقط معرفات الرسائل المحذوفة؛ بعد ذلك تُمرر الرسالة إلى `AyuMessagesController.onMessageDeleted`. تعديلات الرسائل تحتاج أيضًا توصيل مسار التعديل بـ`onMessageEdited`، وهو يحفظ snapshot قبل التحديث فقط إذا تحقق المفتاح. [MessagesController.java، الأسطر 6103–6159 و15192–15224](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java)؛ [AyuMessagesController.java، الأسطر 70–125](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java)
+
+## حدود تيليجرام ذات الصلة والتمييز عن الاستنتاج
+الكود هنا يلتقط الأحداث التي وصلت إلى العميل أو الرسائل الموجودة في تخزينه المحلي، ويُسجلها في قاعدة محلية؛ ما يثبتش استرجاع سجل محذوفات من خادم تيليجرام. عند بناء MoGram Lite، اعتبر هذا سجلًا عميلًا يعتمد على وصول تحديث الحذف/التعديل ووجود النسخة القديمة محليًا، وليس ضمانًا باستعادة ما لم يره العميل. **استنتاج porting:** لو أضفت استثناءات دردشة، يلزم توسيع نموذج الإعدادات وإضافة قرار يعتمد على `dialogId` قبل الإدراج في مساري المحذوف والمعدل؛ ده اقتراح هندسي وليس ميزة موجودة في AyuGram4A.
+
+**مراجع إضافية**
+- [المستودع الرسمي](https://github.com/AyuGram/AyuGram4A) — وصف المشروع والمصدر.
+- [MessageSavingPreferencesActivity.java](https://github.com/AyuGram/AyuGram4A/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/ui/preferences/MessageSavingPreferencesActivity.java) — خيارات فئات المحادثات وحفظ الوسائط.
+- [GitHub commit الذي تمت مراجعته](https://github.com/AyuGram/AyuGram4A/commit/7013145676d36d82ee13c02a89f72097b7490dcd) — بصمة المصدر.

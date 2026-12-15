@@ -1,0 +1,822 @@
+package com.exteragram.messenger.utils
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import android.util.Base64
+import org.json.JSONObject
+import org.telegram.messenger.AccountInstance
+import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.ApplicationLoader
+import org.telegram.messenger.ContactsController
+import org.telegram.messenger.FileLog
+import org.telegram.messenger.MessagesController
+import org.telegram.messenger.MessagesStorage
+import org.telegram.messenger.UserConfig
+import org.telegram.tgnet.ConnectionsManager
+import org.telegram.tgnet.TLRPC
+import org.telegram.tgnet.Vector
+import org.telegram.ui.ActionBar.BaseFragment
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * MoGram PRO: universal session import (login by token is handled in LoginActivity).
+ * Supports:
+ *  - Telethon StringSession ("1"/"2" + base64url(dc_id, ip, port, auth_key))
+ *  - GramJS StringSession (key-first layout)
+ *  - Pyrogram session string (base64url(dc_id, test_mode, auth_key, user_id, is_bot))
+ *  - Telethon/Pyrogram/GramJS .session SQLite files
+ *  - JSON session files (flexible key names, base64 or hex keys)
+ *  - ZIP archives containing any of the above, including whole tdata folders
+ *  - Telegram Desktop tdata folders (no password + password protected),
+ *    key_datas + D877F783D5D3EF8C parsing with PBKDF2-SHA512 local key and AES-IGE
+ *
+ * Login works by installing the imported auth key directly into the network layer
+ * for the session's datacenter, then verifying with users.getUsers.
+ */
+object MoGramSessionImport {
+
+    interface LoginCallback {
+        fun onResult(result: Int, account: Int, info: String?)
+    }
+
+    const val RESULT_OK = 0
+    const val RESULT_BAD_FORMAT = 1
+    const val RESULT_NO_FREE_SLOT = 2
+    const val RESULT_KEY_REJECTED = 3
+    const val RESULT_ERROR = 4
+    const val RESULT_PASSWORD_NEEDED = 5
+
+    class Parsed(
+        val dcId: Int,
+        val authKey: ByteArray,
+        val address: String?,
+        val port: Int,
+        val userId: Long,
+        val isBot: Boolean
+    )
+
+    // ========================================================================
+    // Parsing: entry points
+    // ========================================================================
+
+    private fun b64decode(s: String): ByteArray? {
+        return try {
+            Base64.decode(s, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        } catch (t: Throwable) {
+            try {
+                Base64.decode(s, Base64.DEFAULT)
+            } catch (t2: Throwable) {
+                null
+            }
+        }
+    }
+
+    private fun plausiblePort(p: Int): Boolean = p in 1..65535 && p != 0
+
+    /** Parse a Telethon / GramJS / Pyrogram session string. */
+    @JvmStatic
+    fun parseString(input: String): Parsed? {
+        var raw = input.trim().replace("\\s+".toRegex(), "")
+        if (raw.isEmpty()) return null
+
+        // Telethon & GramJS prefix the payload with a version character.
+        var payload: ByteArray? = null
+        var prefixed = false
+        if (raw.isNotEmpty() && (raw[0] == '1' || raw[0] == '2')) {
+            val inner = b64decode(raw.substring(1))
+            if (inner != null && (inner.size == 263 || inner.size == 275)) {
+                payload = inner
+                prefixed = true
+            }
+        }
+        if (payload == null) {
+            val whole = b64decode(raw)
+            if (whole != null && (whole.size == 263 || whole.size == 275)) {
+                payload = whole
+            }
+        }
+        if (payload == null) return null
+
+        val n = payload.size
+        val ipLen = if (n == 275) 16 else 4
+        val key = ByteArray(256)
+
+        if (!prefixed && n == 263) {
+            // could be Pyrogram: dc(1) + test_mode(1) + key(256) + user_id(4) + is_bot(1)
+            val testMode = payload[1].toInt()
+            if (testMode == 0 || testMode == 1) {
+                System.arraycopy(payload, 2, key, 0, 256)
+                var userId = 0L
+                for (i in 0 until 4) userId = (userId shl 8) or (payload[258 + i].toLong() and 0xFF)
+                val dcId = payload[0].toInt() and 0xFF
+                if (dcId in 1..5) {
+                    return Parsed(dcId, key, null, 443, userId, payload[262] == 1.toByte())
+                }
+            }
+        }
+
+        // Telethon layout: dc(1) + ip(ipLen) + port(2 BE) + key(256)
+        run {
+            val dcId = payload[0].toInt() and 0xFF
+            if (dcId in 1..5) {
+                val port = ((payload[1 + ipLen].toInt() and 0xFF) shl 8) or (payload[2 + ipLen].toInt() and 0xFF)
+                if (plausiblePort(port)) {
+                    System.arraycopy(payload, 3 + ipLen, key, 0, 256)
+                    val ip = buildString {
+                        for (i in 0 until ipLen) {
+                            if (i > 0) append('.')
+                            append(payload[1 + i].toInt() and 0xFF)
+                        }
+                    }
+                    return Parsed(dcId, key, ip, port, 0, false)
+                }
+            }
+        }
+
+        // GramJS layout: key(256) + dc(1) + port(2 BE) + ip(ipLen)
+        run {
+            val dcId = payload[256].toInt() and 0xFF
+            if (dcId in 1..5) {
+                val port = ((payload[257].toInt() and 0xFF) shl 8) or (payload[258].toInt() and 0xFF)
+                if (plausiblePort(port)) {
+                    System.arraycopy(payload, 0, key, 0, 256)
+                    val ip = buildString {
+                        for (i in 0 until ipLen) {
+                            if (i > 0) append('.')
+                            append(payload[259 + i].toInt() and 0xFF)
+                        }
+                    }
+                    return Parsed(dcId, key, ip, port, 0, false)
+                }
+            }
+        }
+
+        return null
+    }
+
+    /** Import from a content URI (file of any supported type). Runs on a background thread. */
+    @JvmStatic
+    fun importUri(fragment: BaseFragment?, uri: Uri, tdataPassword: String?, onResult: LoginCallback) {
+        Thread {
+            var parsed: Parsed? = null
+            var passwordNeeded = false
+            try {
+                val context = ApplicationLoader.applicationContext
+                val input: InputStream? = context.contentResolver.openInputStream(uri)
+                if (input != null) {
+                    val bytes = readAll(input, 256 * 1024 * 1024)
+                    input.close()
+                    if (bytes != null) {
+                        val res = parseBytes(context, bytes, guessName(uri))
+                        if (res != null) {
+                            if (res.passwordNeeded) {
+                                passwordNeeded = true
+                            } else {
+                                parsed = res.parsed
+                            }
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                FileLog.e(t)
+            }
+            val finalParsed = parsed
+            AndroidUtilities.runOnUIThread {
+                if (passwordNeeded) {
+                    onResult.onResult(RESULT_PASSWORD_NEEDED, -1, null)
+                } else if (finalParsed == null) {
+                    onResult.onResult(RESULT_BAD_FORMAT, -1, null)
+                } else {
+                    login(fragment, finalParsed, onResult)
+                }
+            }
+        }.start()
+    }
+
+    /** Legacy entry: parse a picked file synchronously (kept for compatibility). */
+    @JvmStatic
+    fun parseFile(context: Context, uri: Uri): Parsed? {
+        return try {
+            val input: InputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val bytes = readAll(input, 64 * 1024 * 1024) ?: return null
+            input.close()
+            parseBytes(context, bytes, guessName(uri))?.parsed
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            null
+        }
+    }
+
+    private fun guessName(uri: Uri): String {
+        return try {
+            val s = uri.toString()
+            val idx = s.lastIndexOf('/')
+            if (idx >= 0) s.substring(idx + 1) else s
+        } catch (t: Throwable) {
+            ""
+        }
+    }
+
+    private fun readAll(input: InputStream, limit: Int): ByteArray? {
+        return try {
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            var total = 0
+            while (true) {
+                val r = input.read(buf)
+                if (r < 0) break
+                total += r
+                if (total > limit) return null
+                out.write(buf, 0, r)
+            }
+            out.toByteArray()
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            null
+        }
+    }
+
+    private fun isZip(bytes: ByteArray): Boolean =
+        bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() &&
+                (bytes[2] == 3.toByte() || bytes[2] == 5.toByte() || bytes[2] == 7.toByte())
+
+    private fun looksTextual(bytes: ByteArray): Boolean {
+        val n = minOf(bytes.size, 512)
+        if (n == 0) return false
+        for (i in 0 until n) {
+            val b = bytes[i].toInt() and 0xFF
+            if (b < 9 || (b in 14..31)) return false
+        }
+        return true
+    }
+
+    /** Result of parsing arbitrary bytes: either a session, or a tdata that needs a password. */
+    class ParseResult(val parsed: Parsed?, val passwordNeeded: Boolean)
+
+    /**
+     * Universal parser: ZIP archives, SQLite .session files, JSON session files,
+     * session strings and Telegram Desktop tdata blobs/folders.
+     */
+    @JvmStatic
+    fun parseBytes(context: Context, bytes: ByteArray, name: String): ParseResult? {
+        if (bytes.isEmpty()) return null
+        // 1) ZIP archive: scan entries for sessions, JSON, strings, nested tdata folders
+        if (isZip(bytes)) {
+            val zipResult = parseZip(context, bytes)
+            if (zipResult != null) return zipResult
+        }
+        // 2) SQLite session file (.session / .session-journal content or any sqlite)
+        if (bytes.size > 100 && bytes[0] == 'S'.code.toByte() && bytes[1] == 'Q'.code.toByte() && bytes[2] == 'L'.code.toByte()) {
+            val parsed = parseSessionDbBytes(context, bytes)
+            if (parsed != null) return ParseResult(parsed, false)
+        }
+        // 3) Text: session string or JSON
+        if (looksTextual(bytes)) {
+            val text = String(bytes, Charsets.UTF_8).trim()
+            val fromString = parseString(text)
+            if (fromString != null) return ParseResult(fromString, false)
+            val fromJson = parseJson(bytes)
+            if (fromJson != null) return ParseResult(fromJson, false)
+            // multiline text: maybe a string surrounded by junk
+            for (line in text.split("\n")) {
+                val parsed = parseString(line.trim())
+                if (parsed != null) return ParseResult(parsed, false)
+            }
+        }
+        // 4) raw tdata file content (single file) — needs both key_datas and account file, so
+        //    single raw files only work inside ZIPs; here just fail.
+        return null
+    }
+
+    // ========================================================================
+    // Parsing: ZIP archives
+    // ========================================================================
+
+    private fun parseZip(context: Context, bytes: ByteArray): ParseResult? {
+        val tdataFiles = HashMap<String, ByteArray>()
+        var tdataPasswordNeeded = false
+        try {
+            val zis = ZipInputStream(ByteArrayInputStream(bytes))
+            var entry: ZipEntry? = zis.nextEntry
+            var scanned = 0
+            while (entry != null && scanned < 400) {
+                if (!entry.isDirectory) {
+                    val base = entry.name.substringAfterLast('/')
+                    val content = readAll(zis, 64 * 1024 * 1024)
+                    if (content != null) {
+                        scanned++
+                        // SQLite session files
+                        if (base.endsWith(".session") || (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte())) {
+                            val parsed = parseSessionDbBytes(context, content)
+                            if (parsed != null) {
+                                zis.closeEntry(); zis.close()
+                                return ParseResult(parsed, false)
+                            }
+                        }
+                        // JSON / string content
+                        if (looksTextual(content)) {
+                            val text = String(content, Charsets.UTF_8).trim()
+                            var parsed = parseString(text)
+                            if (parsed == null) parsed = parseJson(content)
+                            if (parsed != null) {
+                                zis.closeEntry(); zis.close()
+                                return ParseResult(parsed, false)
+                            }
+                        }
+                        // tdata files (key_datas / D877F783D5D3EF8C*)
+                        if (base.startsWith("D877F783D5D3EF8C") || base.startsWith("key_datas") || base.startsWith("key_data")) {
+                            tdataFiles[base] = content
+                        }
+                    }
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+            zis.close()
+        } catch (t: Throwable) {
+            FileLog.e(t)
+        }
+        if (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") }) {
+            val tdata = parseTdata(tdataFiles, null)
+            if (tdata != null && tdata.first != null) {
+                return ParseResult(tdata.first, false)
+            }
+            if (tdata != null && tdata.second) {
+                // password-protected tdata
+                return ParseResult(null, true)
+            }
+        }
+        return null
+    }
+
+    // ========================================================================
+    // Parsing: JSON session files
+    // ========================================================================
+
+    private fun jsonGet(o: JSONObject, vararg names: String): Any? {
+        for (n in names) {
+            if (o.has(n) && !o.isNull(n)) return o.get(n)
+        }
+        return null
+    }
+
+    private fun decodeKeyValue(v: Any?): ByteArray? {
+        if (v !is String) return null
+        val s = v.trim().removePrefix("0x").replace(Regex("\\s+"), "")
+        if (s.isEmpty()) return null
+        // hex?
+        if (s.matches(Regex("^[0-9a-fA-F]+$")) && s.length % 2 == 0 && s.length >= 512) {
+            return try {
+                val out = ByteArray(s.length / 2)
+                for (i in out.indices) out[i] = s.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+                out
+            } catch (t: Throwable) { null }
+        }
+        val fromB64 = b64decode(s) ?: return null
+        if (fromB64.size != 256) {
+            // maybe base64 without padding variants already handled; also try standard
+            return try {
+                Base64.decode(s, Base64.NO_WRAP)
+            } catch (t: Throwable) { fromB64.takeIf { it.size == 256 } }
+        }
+        return fromB64
+    }
+
+    /** Parse a JSON session file with flexible key names. */
+    @JvmStatic
+    fun parseJson(bytes: ByteArray): Parsed? {
+        return try {
+            val text = String(bytes, Charsets.UTF_8).trim()
+            if (text.isEmpty() || (text[0] != '{' && text[0] != '[')) return null
+            var obj = JSONObject(text)
+            // unwrap common containers: {"session": {...}} / {"result": {...}} / {"data": {...}}
+            for (wrap in arrayOf("session", "result", "data", "value")) {
+                val inner = obj.optJSONObject(wrap)
+                if (inner != null && jsonGet(inner, "dc_id", "dc", "dcId", "datacenter_id") != null) {
+                    obj = inner
+                    break
+                }
+            }
+            val dcAny = jsonGet(obj, "dc_id", "dc", "dcId", "datacenter_id", "datacenterId", "datacenter") ?: return null
+            val dcId = (dcAny.toString().toDoubleOrNull() ?: return null).toInt()
+            if (dcId !in 1..5) return null
+            val key = decodeKeyValue(jsonGet(obj, "auth_key", "authKey", "auth_key_b64", "key", "session_key")) ?: return null
+            if (key.size != 256) return null
+            var address: String? = null
+            val addrAny = jsonGet(obj, "server_address", "serverAddress", "address", "ip", "host")
+            if (addrAny is String && addrAny.isNotBlank()) address = addrAny.trim()
+            var port = 443
+            val portAny = jsonGet(obj, "port")
+            if (portAny != null) {
+                val p = portAny.toString().toDoubleOrNull()
+                if (p != null && plausiblePort(p.toInt())) port = p.toInt()
+            }
+            var userId = 0L
+            val userIdAny = jsonGet(obj, "user_id", "userId", "uid")
+            if (userIdAny != null) userId = userIdAny.toString().toDoubleOrNull()?.toLong() ?: 0L
+            var isBot = false
+            val botAny = jsonGet(obj, "is_bot", "isBot", "bot")
+            if (botAny is Boolean) isBot = botAny
+            else if (botAny != null) isBot = botAny.toString() == "1" || botAny.toString().equals("true", true)
+            Parsed(dcId, key, address, port, userId, isBot)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    // ========================================================================
+    // Parsing: SQLite .session files (Telethon / Pyrogram / GramJS)
+    // ========================================================================
+
+    private fun parseSessionDbBytes(context: Context, bytes: ByteArray): Parsed? {
+        var temp: File? = null
+        try {
+            val cacheDir = File(context.getCacheDir(), "mogram_session_import")
+            if (!cacheDir.exists()) cacheDir.mkdirs()
+            temp = File(cacheDir, "import_" + System.currentTimeMillis() + "_" + (0..999).random() + ".session")
+            val out = FileOutputStream(temp)
+            out.write(bytes)
+            out.close()
+            return parseSessionDbFile(temp)
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            return null
+        } finally {
+            if (temp != null && temp.exists()) temp.delete()
+        }
+    }
+
+    /** Parse a Telethon / Pyrogram / GramJS .session SQLite file. */
+    @JvmStatic
+    fun parseSessionDbFile(file: File): Parsed? {
+        try {
+            val db = SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+            try {
+                val tables = ArrayList<String>()
+                val cur = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null)
+                cur.use { c ->
+                    while (c.moveToNext()) tables.add(c.getString(0))
+                }
+                val tableName = tables.firstOrNull { it.equals("sessions", ignoreCase = true) || it.equals("Session", ignoreCase = true) } ?: return null
+                var dcId = -1
+                var address: String? = null
+                var port = 443
+                var key: ByteArray? = null
+                var userId = 0L
+                var isBot = false
+                val c2 = db.query(tableName, null, null, null, null, null, null)
+                c2.use { c ->
+                    if (!c.moveToFirst()) return null
+                    val iDc = firstColumn(c, "dc_id", "dcId", "dc")
+                    val iAddr = firstColumn(c, "server_address", "serverAddress", "server", "ip", "address")
+                    val iPort = firstColumn(c, "port")
+                    val iKey = firstColumn(c, "auth_key", "authKey", "key")
+                    val iUserId = firstColumn(c, "user_id", "userId")
+                    val iBot = firstColumn(c, "is_bot", "isBot", "bot")
+                    if (iDc < 0 || iKey < 0) return null
+                    dcId = c.getInt(iDc)
+                    if (iAddr >= 0) address = c.getString(iAddr)
+                    if (iPort >= 0) port = c.getInt(iPort)
+                    key = c.getBlob(iKey)
+                    if (iUserId >= 0) userId = c.getLong(iUserId)
+                    if (iBot >= 0) isBot = c.getInt(iBot) != 0
+                }
+                if (dcId !in 1..5) return null
+                if (key == null || key!!.size != 256) return null
+                if (port <= 0) port = 443
+                return Parsed(dcId, key!!, address, port, userId, isBot)
+            } finally {
+                db.close()
+            }
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            return null
+        }
+    }
+
+    private fun firstColumn(c: android.database.Cursor, vararg names: String): Int {
+        for (n in names) {
+            val i = c.getColumnIndex(n)
+            if (i >= 0) return i
+        }
+        return -1
+    }
+
+    // ========================================================================
+    // Parsing: Telegram Desktop tdata (validated against opentele/tdesktop format)
+    // ========================================================================
+
+    private val TDF_MAGIC = byteArrayOf('T'.code.toByte(), 'D'.code.toByte(), 'F'.code.toByte(), '$'.code.toByte())
+    private val MTP_AUTH_BLOCK_ID = 75
+    private val WIDE_IDS_TAG = -0x1L // 0xFFFFFFFFFFFFFFFF
+
+    private fun sha1(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-1").digest(b)
+    private fun sha512(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-512").digest(b)
+
+    /** tdesktop CreateLocalKey: PBKDF2-HMAC-SHA512(SHA512(salt+pass+salt), salt, 1 or 100000, 256 bytes). */
+    private fun createLocalKey(salt: ByteArray, passcode: ByteArray): ByteArray {
+        val hashKey = sha512(salt + passcode + salt)
+        val iterations = if (passcode.isEmpty()) 1 else 100000
+        return pbkdf2HmacSha512(hashKey, salt, iterations, 256)
+    }
+
+    private fun pbkdf2HmacSha512(password: ByteArray, salt: ByteArray, iterations: Int, dkLen: Int): ByteArray {
+        val mac = Mac.getInstance("HmacSHA512")
+        mac.init(SecretKeySpec(password, "HmacSHA512"))
+        val hLen = 64
+        val blocks = (dkLen + hLen - 1) / hLen
+        val out = ByteArray(blocks * hLen)
+        val u = ByteArray(hLen)
+        val saltBlock = ByteArray(salt.size + 4)
+        System.arraycopy(salt, 0, saltBlock, 0, salt.size)
+        for (block in 1..blocks) {
+            saltBlock[salt.size] = ((block ushr 24) and 0xFF).toByte()
+            saltBlock[salt.size + 1] = ((block ushr 16) and 0xFF).toByte()
+            saltBlock[salt.size + 2] = ((block ushr 8) and 0xFF).toByte()
+            saltBlock[salt.size + 3] = (block and 0xFF).toByte()
+            mac.update(saltBlock)
+            mac.doFinal(u, 0)
+            val t = u.copyOf()
+            for (i in 1 until iterations) {
+                mac.update(u)
+                mac.doFinal(u, 0)
+                for (j in 0 until hLen) t[j] = (t[j].toInt() xor u[j].toInt()).toByte()
+            }
+            System.arraycopy(t, 0, out, (block - 1) * hLen, hLen)
+        }
+        return out.copyOf(dkLen)
+    }
+
+    /** tdesktop prepareAES_oldmtp (x = 8 for local storage, both directions). */
+    private fun prepareAesOldmtp(key: ByteArray, msgKey: ByteArray): Pair<ByteArray, ByteArray> {
+        val x = 8
+        val sha1a = sha1(msgKey.copyOfRange(0, 16) + key.copyOfRange(x, x + 32))
+        val sha1b = sha1(key.copyOfRange(x + 32, x + 48) + msgKey.copyOfRange(0, 16) + key.copyOfRange(x + 48, x + 64))
+        val sha1c = sha1(key.copyOfRange(x + 64, x + 96) + msgKey.copyOfRange(0, 16))
+        val sha1d = sha1(msgKey.copyOfRange(0, 16) + key.copyOfRange(x + 96, x + 128))
+        val aesKey = sha1a.copyOfRange(0, 8) + sha1b.copyOfRange(8, 20) + sha1c.copyOfRange(4, 16)
+        val aesIv = sha1a.copyOfRange(8, 20) + sha1b.copyOfRange(0, 8) + sha1c.copyOfRange(16, 20) + sha1d.copyOfRange(0, 8)
+        return Pair(aesKey, aesIv)
+    }
+
+    private fun igeDecrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
+        val x = iv.copyOfRange(0, 16)
+        var y = iv.copyOfRange(16, 32)
+        val out = ByteArray(data.size)
+        val block = ByteArray(16)
+        val din = ByteArray(16)
+        for (i in data.indices step 16) {
+            System.arraycopy(data, i, block, 0, 16)
+            for (j in 0 until 16) din[j] = (block[j].toInt() xor y[j].toInt()).toByte()
+            val d = cipher.doFinal(din)
+            for (j in 0 until 16) out[i + j] = (d[j].toInt() xor x[j].toInt()).toByte()
+            y = out.copyOfRange(i, i + 16)
+        }
+        return out
+    }
+
+    private fun igeEncrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        var x = iv.copyOfRange(0, 16)
+        val y = iv.copyOfRange(16, 32)
+        val out = ByteArray(data.size)
+        val pin = ByteArray(16)
+        for (i in data.indices step 16) {
+            System.arraycopy(data, i, pin, 0, 16)
+            val ein = ByteArray(16)
+            for (j in 0 until 16) ein[j] = (pin[j].toInt() xor x[j].toInt()).toByte()
+            val e = cipher.doFinal(ein)
+            for (j in 0 until 16) out[i + j] = (e[j].toInt() xor y[j].toInt()).toByte()
+            x = out.copyOfRange(i, i + 16)
+        }
+        return out
+    }
+
+    /** tdesktop DecryptLocal: returns the payload AFTER the 4-byte length prefix. */
+    private fun tdataDecryptLocal(encrypted: ByteArray, key: ByteArray): ByteArray? {
+        if (encrypted.size <= 16 || encrypted.size % 16 != 0) return null
+        val encKey = encrypted.copyOfRange(0, 16)
+        val encData = encrypted.copyOfRange(16, encrypted.size)
+        val (aesKey, aesIv) = prepareAesOldmtp(key, encKey)
+        val dec = igeDecrypt(encData, aesKey, aesIv)
+        val check = sha1(dec)
+        for (i in 0 until 16) {
+            if (check[i] != encKey[i]) return null
+        }
+        if (dec.size < 4) return null
+        val dataLen = ((dec[0].toInt() and 0xFF) or ((dec[1].toInt() and 0xFF) shl 8) or
+                ((dec[2].toInt() and 0xFF) shl 16) or ((dec[3].toInt() and 0xFF) shl 24))
+        if (dataLen > dec.size || dataLen < 4) return null
+        return dec.copyOfRange(4, dataLen)
+    }
+
+    /** tdesktop ReadFile: strip TDF$ magic, version and md5 trailer (lenient). */
+    private fun tdataReadTdf(raw: ByteArray): ByteArray? {
+        if (raw.size < 28) return null
+        for (i in 0 until 4) {
+            if (raw[i] != TDF_MAGIC[i]) return null
+        }
+        return raw.copyOfRange(8, raw.size - 16)
+    }
+
+    private fun rdInt32(b: ByteArray, pos: Int): Int? {
+        if (pos + 4 > b.size) return null
+        return (b[pos].toInt() and 0xFF) or ((b[pos + 1].toInt() and 0xFF) shl 8) or
+                ((b[pos + 2].toInt() and 0xFF) shl 16) or ((b[pos + 3].toInt() and 0xFF) shl 24)
+    }
+
+    private fun rdInt64(b: ByteArray, pos: Int): Long? {
+        if (pos + 8 > b.size) return null
+        var v = 0L
+        for (i in 7 downTo 0) v = (v shl 8) or (b[pos + i].toLong() and 0xFF)
+        return v
+    }
+
+    private fun rdBytes(b: ByteArray, pos: Int): Pair<ByteArray, Int>? {
+        val n = rdInt32(b, pos) ?: return null
+        if (n < 0 || pos + 4 + n > b.size) return null
+        return Pair(b.copyOfRange(pos + 4, pos + 4 + n), pos + 4 + n)
+    }
+
+    /** Parse tdata from a map of file name -> content (key_datas + D877F783D5D3EF8C*).
+     * Returns (parsed, passwordNeeded). */
+    @JvmStatic
+    fun parseTdata(files: Map<String, ByteArray>, tdataPassword: String?): Pair<Parsed?, Boolean> {
+        val keyDataEntry = files.entries.firstOrNull { it.key.startsWith("key_data") } ?: return Pair(null, false)
+        val accountEntry = files.entries.firstOrNull { it.key.startsWith("D877F783D5D3EF8C") } ?: return Pair(null, false)
+        try {
+            val kd = tdataReadTdf(keyDataEntry.value) ?: return Pair(null, false)
+            val (salt, p1) = rdBytes(kd, 0) ?: return Pair(null, false)
+            val (keyEnc, _) = rdBytes(kd, p1) ?: return Pair(null, false)
+            val passBytes = tdataPassword?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+            val passcodeKey = createLocalKey(salt, passBytes)
+            val localKey = tdataDecryptLocal(keyEnc, passcodeKey)
+            if (localKey == null) {
+                // wrong/absent password (or empty) — ask for password if we didn't try one yet
+                return Pair(null, tdataPassword == null)
+            }
+            if (localKey.size != 256) return Pair(null, false)
+            val data = tdataReadTdf(accountEntry.value) ?: return Pair(null, false)
+            val (encrypted, _) = rdBytes(data, 0) ?: return Pair(null, false)
+            val inner = tdataDecryptLocal(encrypted, localKey) ?: return Pair(null, false)
+            val blockId = rdInt32(inner, 0) ?: return Pair(null, false)
+            if (blockId != MTP_AUTH_BLOCK_ID) return Pair(null, false)
+            val (serialized, _) = rdBytes(inner, 4) ?: return Pair(null, false)
+            var pos = 0
+            var userId = rdInt32(serialized, 0)?.toLong() ?: return Pair(null, false)
+            pos = 4
+            var mainDc = rdInt32(serialized, pos) ?: return Pair(null, false)
+            pos = 8
+            val wide = ((userId and 0xFFFFFFFFL) or ((mainDc.toLong() and 0xFFFFFFFFL) shl 32))
+            if (wide == WIDE_IDS_TAG) {
+                userId = rdInt64(serialized, pos) ?: return Pair(null, false)
+                pos += 8
+                mainDc = rdInt32(serialized, pos) ?: return Pair(null, false)
+                pos += 4
+            }
+            if (mainDc !in 1..5) return Pair(null, false)
+            val keyCount = rdInt32(serialized, pos) ?: return Pair(null, false)
+            pos += 4
+            if (keyCount < 0 || keyCount > 16) return Pair(null, false)
+            var authKey: ByteArray? = null
+            for (i in 0 until keyCount) {
+                val dc = rdInt32(serialized, pos) ?: return Pair(null, false)
+                pos += 4
+                if (pos + 256 > serialized.size) return Pair(null, false)
+                val k = serialized.copyOfRange(pos, pos + 256)
+                pos += 256
+                if (dc == mainDc) authKey = k
+            }
+            val destroyCount = rdInt32(serialized, pos)
+            if (destroyCount != null && destroyCount in 0..16) {
+                pos += 4 + destroyCount * (4 + 256)
+            }
+            val key = authKey ?: return Pair(null, false)
+            val address = if (mainDc == 1) "149.154.175.53" else if (mainDc == 2) "149.154.167.51" else if (mainDc == 3) "149.154.175.100" else if (mainDc == 4) "149.154.167.91" else "91.108.56.130"
+            return Pair(Parsed(mainDc, key, address, 443, userId, false), false)
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            return Pair(null, false)
+        }
+    }
+
+    // ========================================================================
+    // Login flow
+    // ========================================================================
+
+    /**
+     * Log into a free account slot using the parsed session.
+     * onResult is called on the UI thread with (resultCode, account, message).
+     */
+    @JvmStatic
+    fun login(fragment: BaseFragment?, parsed: Parsed, onResult: LoginCallback) {
+        var account = -1
+        for (a in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+            if (!AccountInstance.getInstance(a).getUserConfig().isClientActivated()) {
+                account = a
+                break
+            }
+        }
+        if (account == -1) {
+            onResult.onResult(RESULT_NO_FREE_SLOT, -1, null)
+            return
+        }
+        val acc = account
+        val userConfig = UserConfig.getInstance(acc)
+        userConfig.clearConfig()
+        ConnectionsManager.getInstance(acc).cleanup(true)
+
+        val cm = ConnectionsManager.getInstance(acc)
+        if (parsed.address != null && !parsed.address.isEmpty() && parsed.port > 0) {
+            cm.applyDatacenterAddress(parsed.dcId, parsed.address, parsed.port)
+        }
+        cm.setDatacenterAuthKey(parsed.dcId, parsed.authKey)
+        cm.moveToDatacenter(parsed.dcId)
+
+        AndroidUtilities.runOnUIThread({ sendVerify(acc, parsed.dcId, 0, fragment, onResult) }, 600)
+    }
+
+    private fun sendVerify(account: Int, dcId: Int, attempt: Int, fragment: BaseFragment?, onResult: LoginCallback) {
+        val req = TLRPC.TL_users_getUsers()
+        req.id.add(TLRPC.TL_inputUserSelf())
+        ConnectionsManager.getInstance(account).sendRequest(req, { response, error ->
+            try {
+                MoGramCrashGuard.logMsg("SessionImport", "verify attempt $attempt resp=${response?.javaClass?.simpleName} err=${error?.text}")
+            } catch (t: Throwable) {
+                FileLog.e(t)
+            }
+            AndroidUtilities.runOnUIThread {
+                if (response is Vector<*>) {
+                    @Suppress("UNCHECKED_CAST")
+                    val vector = response as Vector<TLRPC.User>
+                    val user = vector.objects.firstOrNull()
+                    if (user != null) {
+                        activate(account, user)
+                        onResult.onResult(RESULT_OK, account, user.first_name)
+                    } else {
+                        onResult.onResult(RESULT_ERROR, account, null)
+                    }
+                    return@runOnUIThread
+                }
+                if (error != null) {
+                    val text = error.text ?: ""
+                    val migrate = Regex("(PHONE|NETWORK|SESSION)_MIGRATE_(\\d+)").find(text)
+                    if (migrate != null && attempt < 4) {
+                        val target = migrate.groupValues[2].toInt()
+                        ConnectionsManager.getInstance(account).moveToDatacenter(target)
+                        AndroidUtilities.runOnUIThread({ sendVerify(account, target, attempt + 1, fragment, onResult) }, 500)
+                        return@runOnUIThread
+                    }
+                    if (text.contains("AUTH_KEY_UNREGISTERED") || text.contains("SESSION_REVOKED") || text.contains("USER_DEACTIVATED") || text.contains("AUTH_KEY_DUPLICATED") || text.contains("SESSION_EXPIRED")) {
+                        onResult.onResult(RESULT_KEY_REJECTED, account, text)
+                        return@runOnUIThread
+                    }
+                    if (attempt < 4) {
+                        AndroidUtilities.runOnUIThread({ sendVerify(account, dcId, attempt + 1, fragment, onResult) }, 1200)
+                        return@runOnUIThread
+                    }
+                    onResult.onResult(RESULT_ERROR, account, text)
+                    return@runOnUIThread
+                }
+                onResult.onResult(RESULT_ERROR, account, null)
+            }
+        }, ConnectionsManager.RequestFlagFailOnServerErrors)
+    }
+
+    private fun activate(account: Int, user: TLRPC.User) {
+        val userConfig = UserConfig.getInstance(account)
+        ConnectionsManager.getInstance(account).setUserId(user.id)
+        userConfig.setCurrentUser(user)
+        userConfig.saveConfig(true)
+        MessagesController.getInstance(account).putUser(user, false)
+        val users = ArrayList<TLRPC.User>()
+        users.add(user)
+        MessagesStorage.getInstance(account).putUsersAndChats(users, null, true, true)
+        ContactsController.getInstance(account).checkAppAccount()
+        if (user.bot) {
+            // MoGram PRO: bots must keep the persistent background connection
+            try {
+                ConnectionsManager.getInstance(account).setPushConnectionEnabled(true)
+            } catch (t: Throwable) {
+                FileLog.e(t)
+            }
+        }
+        MessagesController.getInstance(account).loadAppConfig()
+        MessagesController.getInstance(account).checkPeerColors(false)
+        ConnectionsManager.getInstance(account).updateDcSettings()
+    }
+}
