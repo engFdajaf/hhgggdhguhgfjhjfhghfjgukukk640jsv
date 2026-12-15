@@ -1739,34 +1739,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             return;
         }
         prewarmConnection();
-        android.widget.EditText tokenInput = new android.widget.EditText(getParentActivity());
-        tokenInput.setTextSize(18);
-        tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        tokenInput.setHint("123456:ABC-DEF...");
-        tokenInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        tokenInput.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
-        int pad = AndroidUtilities.dp(24);
-        android.widget.FrameLayout container = new android.widget.FrameLayout(getParentActivity());
-        container.setPadding(pad, AndroidUtilities.dp(12), pad, 0);
-        container.addView(tokenInput, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(LocaleController.getString(R.string.MoGramBotLogin));
-        builder.setMessage(LocaleController.getString(R.string.MoGramBotLoginInfo));
-        builder.setView(container);
-        builder.setPositiveButton(LocaleController.getString(R.string.MoGramBotLogin), (dialog, which) -> {
-            String token = tokenInput.getText().toString().trim();
-            if (token.isEmpty() || !token.contains(":")) {
-                BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramBotLoginBadToken)).show();
-                return;
-            }
+        com.exteragram.messenger.preferences.MoGramBotTokenLoginPage page = new com.exteragram.messenger.preferences.MoGramBotTokenLoginPage();
+        page.setTokenListener(token -> {
             mogramBotLoginToken = token;
             mogramBotLoginSpinner = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
             mogramBotLoginSpinner.show();
             com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "start, tokenLen=" + token.length());
             sendBotTokenImport(token, 1, System.currentTimeMillis());
         });
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        builder.show();
+        presentFragment(page);
     }
 
     private String mogramBotLoginToken;
@@ -1854,56 +1835,25 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     // ==================== MoGram PRO: session-file login ====================
 
-    private static final int MOGRAM_REQUEST_CODE_SESSION_FILE = 73171;
-
     /** MoGram PRO: import a session (string or .session file) and log in as that account. */
     private void showSessionImportDialog() {
         if (getParentActivity() == null) {
             return;
         }
         prewarmConnection();
-        android.widget.EditText sessionInput = new android.widget.EditText(getParentActivity());
-        sessionInput.setTextSize(16);
-        sessionInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        sessionInput.setHint("1AgFm...  /  AbCD...x8=");
-        sessionInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        sessionInput.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
-        int pad = AndroidUtilities.dp(24);
-        android.widget.LinearLayout container = new android.widget.LinearLayout(getParentActivity());
-        container.setOrientation(android.widget.LinearLayout.VERTICAL);
-        container.setPadding(pad, AndroidUtilities.dp(12), pad, 0);
-        container.addView(sessionInput, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        com.exteragram.messenger.preferences.MoGramSessionImportLoginPage page = new com.exteragram.messenger.preferences.MoGramSessionImportLoginPage();
+        page.setImportListener(new com.exteragram.messenger.preferences.MoGramSessionImportListener() {
+            @Override
+            public void onSessionStringEntered(String session) {
+                importParsedSession(com.exteragram.messenger.utils.MoGramSessionImport.parseString(session));
+            }
 
-        android.widget.TextView pickFileButton = new android.widget.TextView(getParentActivity());
-        pickFileButton.setText("\u270E " + LocaleController.getString(R.string.MoGramSessionPickFile));
-        pickFileButton.setTextSize(15);
-        pickFileButton.setTextColor(getThemedColor(Theme.key_dialogTextBlue2));
-        pickFileButton.setPadding(0, AndroidUtilities.dp(14), 0, AndroidUtilities.dp(4));
-        pickFileButton.setOnClickListener(v -> {
-            try {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                startActivityForResult(intent, MOGRAM_REQUEST_CODE_SESSION_FILE);
-            } catch (Exception e) {
-                FileLog.e(e);
+            @Override
+            public void onSessionFilePicked(android.net.Uri uri) {
+                importSessionFromUri(uri, null);
             }
         });
-        container.addView(pickFileButton, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(LocaleController.getString(R.string.MoGramSessionLogin));
-        builder.setMessage(LocaleController.getString(R.string.MoGramSessionLoginInfo));
-        builder.setView(container);
-        builder.setPositiveButton(LocaleController.getString(R.string.MoGramSessionLoginImport), (dialog, which) -> {
-            String text = sessionInput.getText().toString().trim();
-            if (text.isEmpty()) {
-                return;
-            }
-            importParsedSession(com.exteragram.messenger.utils.MoGramSessionImport.parseString(text));
-        });
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        builder.show();
+        presentFragment(page);
     }
 
     private void importParsedSession(com.exteragram.messenger.utils.MoGramSessionImport.Parsed parsed) {
@@ -2018,16 +1968,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         super.onActivityResultFragment(requestCode, resultCode, data);
-        if (requestCode == MOGRAM_REQUEST_CODE_SESSION_FILE) {
-            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-                try {
-                    importSessionFromUri(data.getData(), null);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-            }
-            return;
-        }
         if (requestCode == REQUEST_CODE_PHONE_NUMBER_HINT && currentViewNum == VIEW_PHONE_INPUT && views[currentViewNum] instanceof PhoneView) {
             ((PhoneView) views[currentViewNum]).handlePhoneNumberHintResult(resultCode, data);
             return;

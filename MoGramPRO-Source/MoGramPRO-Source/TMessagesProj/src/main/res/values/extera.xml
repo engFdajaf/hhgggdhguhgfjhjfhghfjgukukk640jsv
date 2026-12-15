@@ -1819,6 +1819,10 @@
     <string name="MoGramSessionLoginInfo">Paste a Telethon / Pyrogram / GramJS session string, or pick any session file: .session, JSON, ZIP archive or Telegram Desktop tdata.</string>
     <string name="MoGramSessionPickFile">Choose a session file / ZIP / tdata</string>
     <string name="MoGramSessionLoginImport">Import</string>
+    <string name="MoGramLoginCredentialsHeader">Credentials</string>
+    <string name="MoGramLoginActionHeader">Action</string>
+    <string name="MoGramLoginTokenHint">Token format: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11</string>
+    <string name="MoGramSessionPickFileSub">Browse for .session, .json, .zip or tdata</string>
     <string name="MoGramSessionBadFormat">Invalid session format</string>
     <string name="MoGramSessionDone">Logged in</string>
     <string name="MoGramSessionRejected">The session key was rejected by Telegram (revoked or expired).</string>

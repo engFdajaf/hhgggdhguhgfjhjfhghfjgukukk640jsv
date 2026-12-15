@@ -745,6 +745,10 @@
     <string name="MoGramSessionLogin">تسجيل بملف جلسة</string>
     <string name="MoGramSessionLoginInfo">الصق جلسة Telethon / Pyrogram / GramJS كنص، أو اختر أي ملف جلسة: ‎.session أو JSON أو أرشيف ZIP أو tdata من تليجرام ديسكتوب.</string>
     <string name="MoGramSessionPickFile">اختيار ملف جلسة / ZIP / tdata</string>
+    <string name="MoGramLoginCredentialsHeader">بيانات الدخول</string>
+    <string name="MoGramLoginActionHeader">الإجراء</string>
+    <string name="MoGramLoginTokenHint">صيغة التوكن: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11</string>
+    <string name="MoGramSessionPickFileSub">تصفح ملف .session أو .json أو .zip أو tdata</string>
     <string name="MoGramSessionLoginImport">استيراد</string>
     <string name="MoGramSessionBadFormat">صيغة جلسة غير صالحة</string>
     <string name="MoGramSessionDone">تم تسجيل الدخول</string>
