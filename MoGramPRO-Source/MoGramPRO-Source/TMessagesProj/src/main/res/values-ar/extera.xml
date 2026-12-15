@@ -727,8 +727,10 @@
     <string name="MoGramAutoPostTaskEnable">تشغيل المهمة</string>
     <string name="MoGramAutoPostTaskDisable">إيقاف المهمة</string>
     <string name="MoGramAutoPostTaskToggled">تم تحديث المهمة</string>
-    <string name="MoGramAutoPostOpenChat">💬  إنشاء الرسائل في محادثة</string>
-    <string name="MoGramAutoPostOpenChatHint">افتح محادثة خاصة (مثل الرسائل المحفوظات) وأرسل أي رسائل بأي شكل — نص، صور، فيديو، ملفات، صوت — وستُضاف تلقائياً إلى المهمة.</string>
+    <string name="MoGramAutoPostOpenChat">💬  كتابة رسالة المهمة</string>
+    <string name="MoGramAutoPostOpenChatHint">يفتح شاشة كتابة حقيقية — نفس شاشة الردود السريعة في تليجرام للأعمال. اكتب وأرسل أي شيء (نص، صور، فيديو، ملفات، صوت): كل رسالة تُحفظ في المهمة، ولا يُرسل أي شيء فعلياً.</string>
+    <string name="MoGramAutoPostComposerTitle">MoGram PRO • رسالة المهمة</string>
+    <string name="MoGramAutoPostComposerHint">MoGram PRO — كل ما ترسله هنا يُحفظ كرسالة مهمة النشر التلقائي، ولا يصل إلى أي أحد. اضغط سهم الرجوع عند الانتهاء.</string>
     <string name="MoGramAutoPostInTask">رسائل المهمة:</string>
     <string name="MoGramAutoPostCaptured">تمت إضافة %d رسالة إلى المهمة</string>
     <string name="MoGramAutoPostManageTargets">إدارة الوجهات</string>

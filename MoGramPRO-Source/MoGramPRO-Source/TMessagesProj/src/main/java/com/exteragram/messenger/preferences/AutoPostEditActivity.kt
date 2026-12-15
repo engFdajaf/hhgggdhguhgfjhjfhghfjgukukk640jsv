@@ -18,12 +18,8 @@ import android.widget.TimePicker
 import com.exteragram.messenger.utils.MoGramAutoPost
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController.getString
-import org.telegram.messenger.MessagesController
-import org.telegram.messenger.MessagesStorage
-import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
-import org.telegram.messenger.Utilities
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.ChatActivity
@@ -37,7 +33,7 @@ import java.util.Date
 import java.util.Locale
 
 class AutoPostEditActivity(private val taskId: Long = 0) :
-    BasePreferencesActivity(), NotificationCenter.NotificationCenterDelegate {
+    BasePreferencesActivity() {
 
     private enum class Setting {
         EDIT_TARGETS, OPEN_CHAT, ADD_TEXT,
@@ -65,11 +61,6 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
     private var enabled = true
     private var signature = ""
     private var missedAction = "send"
-
-    // composer capture state
-    private var capturing = false
-    private val capturedIds = HashSet<Int>()
-    private var capturedCount = 0
 
     override fun getTitle(): String =
         getString(if (taskId == 0L) R.string.MoGramAutoPostAddTask else R.string.MoGramAutoPostEditTitle)
@@ -352,75 +343,44 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
         }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
     }
 
-    // ---------- chat composer capture ----------
+    // ---------- chat composer capture (official quick-replies ChatActivity screen) ----------
+
+    private fun composerShortcut(): String = getString(R.string.MoGramAutoPostComposerTitle)
 
     private fun startComposerCapture() {
-        if (capturing) return
-        capturing = true
-        capturedCount = 0
-        capturedIds.clear()
-        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messageReceivedByServer)
         try {
             val myId = UserConfig.getInstance(currentAccount).getClientUserId()
             val args = Bundle()
-            args.putLong("dialog_id", myId)
-            args.putInt("user_id", myId.toInt())
-            presentFragment(ChatActivity(args))
+            args.putInt("chatMode", ChatActivity.MODE_QUICK_REPLIES)
+            args.putLong("user_id", myId)
+            args.putString("quick_reply", composerShortcut())
+            val chatActivity = ChatActivity(args)
+            chatActivity.forceEmptyHistory()
+            MoGramAutoPost.beginCapture(taskId, currentAccount, composerShortcut())
+            presentFragment(chatActivity)
         } catch (t: Throwable) {
-            capturing = false
-            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messageReceivedByServer)
+            org.telegram.messenger.FileLog.e(t)
             showBulletin(getString(R.string.MoGramAutoPostMediaError))
         }
     }
 
-    private fun endComposerCapture() {
-        if (!capturing) return
-        capturing = false
-        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messageReceivedByServer)
-        if (capturedCount > 0) {
+    private fun harvestCapture() {
+        val captured = MoGramAutoPost.endCapture()
+        if (captured.isNotEmpty()) {
+            messages.addAll(captured)
             listView.adapter?.update(true)
-            showBulletin(getString(R.string.MoGramAutoPostCaptured).replace("%d", capturedCount.toString()))
+            showBulletin(getString(R.string.MoGramAutoPostCaptured).replace("%d", captured.size.toString()))
         }
-    }
-
-    override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
-        if (id != NotificationCenter.messageReceivedByServer || !capturing) return
-        val scheduled = args.getOrNull(6) as? Boolean ?: false
-        if (scheduled) return
-        val dialogId = args.getOrNull(3) as? Long ?: 0L
-        val myId = UserConfig.getInstance(currentAccount).getClientUserId()
-        if (dialogId != myId) return
-        val newId = args.getOrNull(1) as? Int ?: return
-        if (!capturedIds.add(newId)) return
-        val acc = currentAccount
-        Utilities.globalQueue.postRunnable {
-            try {
-                val tl = MessagesStorage.getInstance(acc).getMessage(dialogId, newId.toLong())
-                val converted = if (tl != null) MoGramAutoPost.msgFromTl(acc, tl) else null
-                AndroidUtilities.runOnUIThread {
-                    if (converted != null) {
-                        messages.add(converted)
-                        capturedCount++
-                        listView.adapter?.update(true)
-                    }
-                }
-            } catch (t: Throwable) {
-                org.telegram.messenger.FileLog.e(t)
-            }
-        }
-    }
-
-    override fun onFragmentDestroy() {
-        if (capturing) {
-            capturing = false
-            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messageReceivedByServer)
-        }
-        super.onFragmentDestroy()
     }
 
     override fun onResume() {
         super.onResume()
-        if (capturing) endComposerCapture()
+        harvestCapture()
+    }
+
+    override fun onFragmentDestroy() {
+        harvestCapture()
+        super.onFragmentDestroy()
     }
 
     private fun showBulletin(text: String) {

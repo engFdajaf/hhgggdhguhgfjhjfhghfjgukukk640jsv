@@ -13,6 +13,7 @@ import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import org.telegram.messenger.AccountInstance
+import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.MessagesController
@@ -514,6 +515,147 @@ object MoGramAutoPost {
         msg.type = "media"
         msg.path = path
         return msg
+    }
+
+    // ---------- composer capture (official quick-replies ChatActivity screen) ----------
+
+    private const val FAKE_ID_START = 2_000_000_000
+
+    @Volatile private var capturing = false
+    private var captureAccount = 0
+    private var captureShortcut = ""
+    private val captureBuffer = ArrayList<Msg>()
+    private val captureLock = Any()
+    private var fakeId = FAKE_ID_START
+
+    @JvmStatic
+    fun isCapturing(): Boolean = capturing
+
+    @JvmStatic
+    fun beginCapture(taskId: Long, account: Int, shortcutName: String) {
+        synchronized(captureLock) {
+            captureBuffer.clear()
+            captureAccount = account
+            captureShortcut = shortcutName
+            capturing = true
+        }
+    }
+
+    @JvmStatic
+    fun endCapture(): ArrayList<Msg> {
+        val out = ArrayList<Msg>()
+        synchronized(captureLock) {
+            out.addAll(captureBuffer)
+            captureBuffer.clear()
+            capturing = false
+        }
+        return out
+    }
+
+    /**
+     * Called from SendMessagesHelper.sendMessage while the auto-post composer is
+     * open. Swallows the send, stores it as a task Msg and shows the message
+     * bubble in the composer chat (same didReceiveNewMessages path as a normal
+     * quick-reply send, without touching the network).
+     */
+    @JvmStatic
+    fun captureSend(account: Int, p: SendMessagesHelper.SendMessageParams?): Boolean {
+        if (!capturing || p == null) return false
+        try {
+            val msg = Msg()
+            val text = p.message ?: ""
+            val caption = p.caption ?: ""
+            when {
+                p.photo != null -> {
+                    msg.type = "media"
+                    msg.text = caption
+                    msg.path = resolveMediaPath(account, p.photo, null, p.path) ?: ""
+                    if (msg.path.isEmpty()) {
+                        msg.type = "text"
+                        msg.text = caption
+                    }
+                }
+                p.document != null -> {
+                    msg.type = "media"
+                    msg.text = caption
+                    msg.path = resolveMediaPath(account, null, p.document, p.path) ?: ""
+                    if (msg.path.isEmpty()) {
+                        msg.type = "text"
+                        msg.text = caption
+                    }
+                }
+                else -> {
+                    msg.type = "text"
+                    msg.text = if (text.isNotBlank()) text else caption
+                }
+            }
+            if (msg.type == "text" && msg.text.isBlank()) {
+                return true
+            }
+            synchronized(captureLock) {
+                captureBuffer.add(msg)
+            }
+            showInComposer(account, p, msg)
+        } catch (t: Throwable) {
+            FileLog.e(t)
+        }
+        return true
+    }
+
+    private fun resolveMediaPath(account: Int, photo: org.telegram.tgnet.TLRPC.TL_photo?, doc: org.telegram.tgnet.TLRPC.TL_document?, path: String?): String? {
+        if (!path.isNullOrEmpty() && !path.startsWith("http") && File(path).exists()) return path
+        return try {
+            if (doc != null) {
+                org.telegram.messenger.FileLoader.getInstance(account).getPathToAttach(doc).absolutePath
+            } else if (photo != null && photo.sizes.isNotEmpty()) {
+                val loc = photo.sizes[photo.sizes.size - 1].location
+                org.telegram.messenger.FileLoader.getInstance(account).getPathToAttach(loc, true).absolutePath
+            } else null
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            null
+        }
+    }
+
+    private fun showInComposer(account: Int, p: SendMessagesHelper.SendMessageParams, stored: Msg) {
+        val myId = UserConfig.getInstance(account).getClientUserId()
+        val m = org.telegram.tgnet.TLRPC.TL_message()
+        synchronized(captureLock) { m.id = fakeId++ }
+        m.date = (System.currentTimeMillis() / 1000L).toInt()
+        m.dialog_id = myId.toLong()
+        m.out = true
+        m.unread = false
+        m.flags = org.telegram.tgnet.TLRPC.MESSAGE_FLAG_HAS_FROM_ID or org.telegram.tgnet.TLRPC.MESSAGE_FLAG_HAS_MEDIA
+        m.from_id = org.telegram.tgnet.TLRPC.TL_peerUser()
+        m.from_id.user_id = myId
+        m.peer_id = org.telegram.tgnet.TLRPC.TL_peerUser()
+        m.peer_id.user_id = myId
+        m.message = stored.text
+        when {
+            p.photo != null && "media" == stored.type -> {
+                val media = org.telegram.tgnet.TLRPC.TL_messageMediaPhoto()
+                media.flags = 3
+                media.photo = p.photo
+                m.media = media
+            }
+            p.document != null && "media" == stored.type -> {
+                val media = org.telegram.tgnet.TLRPC.TL_messageMediaDocument()
+                media.flags = 3
+                media.document = p.document
+                m.media = media
+            }
+            else -> m.media = org.telegram.tgnet.TLRPC.TL_messageMediaEmpty()
+        }
+        if (!stored.path.isNullOrEmpty()) m.attachPath = stored.path
+        val shortcut = org.telegram.tgnet.TLRPC.TL_inputQuickReplyShortcut()
+        synchronized(captureLock) { shortcut.shortcut = captureShortcut }
+        m.quick_reply_shortcut = shortcut
+        val mo = org.telegram.messenger.MessageObject(account, m, null as org.telegram.messenger.MessageObject?, true, true)
+        AndroidUtilities.runOnUIThread {
+            val arr = ArrayList<org.telegram.messenger.MessageObject>()
+            arr.add(mo)
+            MessagesController.getInstance(account).updateInterfaceWithMessages(myId.toLong(), arr, org.telegram.ui.ChatActivity.MODE_QUICK_REPLIES)
+        }
     }
 
     // ---------- parsing helpers ----------

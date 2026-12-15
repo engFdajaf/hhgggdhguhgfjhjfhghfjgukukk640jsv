@@ -1800,8 +1800,10 @@
     <string name="MoGramAutoPostTaskEnable">Enable task</string>
     <string name="MoGramAutoPostTaskDisable">Pause task</string>
     <string name="MoGramAutoPostTaskToggled">Task updated</string>
-    <string name="MoGramAutoPostOpenChat">💬  Compose in a chat</string>
-    <string name="MoGramAutoPostOpenChatHint">Open a private chat (like Saved Messages) and send any messages in any format — text, photos, videos, files, voice — they are captured into the task automatically.</string>
+    <string name="MoGramAutoPostOpenChat">💬  Compose the task message</string>
+    <string name="MoGramAutoPostOpenChatHint">Opens a composer chat — the same screen used for Business quick replies. Write and send anything (text, photos, videos, files, voice): every message is captured into the task, nothing is actually sent.</string>
+    <string name="MoGramAutoPostComposerTitle">MoGram PRO • Task message</string>
+    <string name="MoGramAutoPostComposerHint">MoGram PRO — everything you send here is saved as the auto-post task message. Nothing is delivered to anyone. Tap the back arrow when you are done.</string>
     <string name="MoGramAutoPostInTask">Messages in this task:</string>
     <string name="MoGramAutoPostCaptured">%d message(s) added to the task</string>
     <string name="MoGramAutoPostManageTargets">Manage targets</string>
