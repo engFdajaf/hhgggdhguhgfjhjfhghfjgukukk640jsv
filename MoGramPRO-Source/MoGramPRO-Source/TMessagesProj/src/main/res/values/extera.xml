@@ -1705,6 +1705,10 @@
     <string name="MoGramBotLoadingValue">Loading…</string>
     <string name="MoGramBotEmptyValue">—</string>
     <string name="MoGramBotIdentityInfo">Name, about (bio) and description are saved via the official bot API and apply to the bot identity everywhere.</string>
+    <string name="MoGramBotFieldName">Name</string>
+    <string name="MoGramBotFieldBio">About (bio)</string>
+    <string name="MoGramBotFieldDesc">Description (shown at chat start)</string>
+    <string name="MoGramBotDescInfo">The description appears at the very beginning of the chat, before any messages. Saved via the official bot API.</string>
     <string name="MoGramBotKillBot">Kill bot (auto reply to everyone)</string>
     <string name="MoGramBotKillReply">Auto reply text</string>
     <string name="MoGramBotPurgeMembers">Purge members (keep admins)</string>

@@ -76,6 +76,9 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     private EditTextCell firstNameEdit;
     private EditTextCell lastNameEdit;
     private EditTextCell bioEdit;
+    private EditTextCell botDescEdit;
+    private boolean isBotProfile;
+    private String currentBotDescription;
 
     private int bioInfoHash = Integer.MIN_VALUE;
     private CharSequence bioInfo;
@@ -232,7 +235,9 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
-        firstNameEdit = new EditTextCell(context, getString(R.string.EditProfileFirstName), false, false, -1, resourceProvider) {
+        TLRPC.User selfUser = getUserConfig().getCurrentUser();
+        isBotProfile = selfUser != null && selfUser.bot;
+        firstNameEdit = new EditTextCell(context, getString(isBotProfile ? R.string.MoGramBotFieldName : R.string.EditProfileFirstName), false, false, -1, resourceProvider) {
             @Override
             protected void onTextChanged(CharSequence newText) {
                 super.onTextChanged(newText);
@@ -249,7 +254,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             }
         };
         lastNameEdit.hideKeyboardOnEnter();
-        bioEdit = new EditTextCell(context, getString(R.string.EditProfileBioHint2), true, false, getMessagesController().getAboutLimit(), resourceProvider) {
+        bioEdit = new EditTextCell(context, getString(isBotProfile ? R.string.MoGramBotFieldBio : R.string.EditProfileBioHint2), true, false, getMessagesController().getAboutLimit(), resourceProvider) {
             @Override
             protected void onTextChanged(CharSequence newText) {
                 super.onTextChanged(newText);
@@ -258,8 +263,19 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             }
         };
         bioEdit.setShowLimitWhenEmpty(true);
-        updateBioInfo();
-        bioInfo = AndroidUtilities.replaceSingleTag(getString(R.string.EditProfileBioInfo2), this::openBioSettings);
+        if (isBotProfile) {
+            botDescEdit = new EditTextCell(context, getString(R.string.MoGramBotFieldDesc), true, false, getMessagesController().getAboutLimit(), resourceProvider) {
+                @Override
+                protected void onTextChanged(CharSequence newText) {
+                    super.onTextChanged(newText);
+                    checkDone(true);
+                }
+            };
+            botDescEdit.setShowLimitWhenEmpty(true);
+        } else {
+            updateBioInfo();
+            bioInfo = AndroidUtilities.replaceSingleTag(getString(R.string.EditProfileBioInfo2), this::openBioSettings);
+        }
 
         super.createView(context);
         this.listView = super.listView;
@@ -335,6 +351,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     @Keep
     public int bioRow;
     @Keep
+    public int botDescRow;
+    @Keep
     public int birthdayRow;
     @Keep
     public int numberRow;
@@ -356,16 +374,26 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         items.add(UItem.asHeader(getString(R.string.EditProfileName)));
         firstNameRow = items.size();
         items.add(UItem.asCustom(firstNameEdit));
-        lastNameRow = items.size();
-        items.add(UItem.asCustom(lastNameEdit));
+        if (isBotProfile) {
+            lastNameRow = -1;
+        } else {
+            lastNameRow = items.size();
+            items.add(UItem.asCustom(lastNameEdit));
+        }
         items.add(UItem.asShadow(-1, null));
         bioRow = items.size();
         items.add(UItem.asCustom(bioEdit));
-        items.add(UItem.asShadow(bioInfo));
+        if (isBotProfile) {
+            botDescRow = items.size();
+            items.add(UItem.asCustom(botDescEdit));
+            items.add(UItem.asShadow(getString(R.string.MoGramBotDescInfo)));
+        } else {
+            items.add(UItem.asShadow(bioInfo));
+        }
 
         final TLRPC.User user = getUserConfig().getCurrentUser();
         items.add(UItem.asHeader(getString(R.string.EditAccountInfoHeader)));
-        if (user != null) {
+        if (user != null && !isBotProfile) {
             numberRow = items.size();
             items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls, PhoneFormat.getInstance().format("+" + user.phone), getString(R.string.TapToChangePhone)));
         }
@@ -375,6 +403,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         } else {
             items.add(SettingsActivity.SettingCell.Factory.of(INFO_USERNAME, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.filled_chatlist_mention, getString(R.string.AddUsername), null));
         }
+        birthdayRow = -1;
+        if (!isBotProfile) {
         birthdayRow = items.size();
         if (birthday != null) {
             items.add(SettingsActivity.SettingCell.Factory.of(INFO_BIRTHDAY, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.filled_birthday, birthdayString(birthday), getString(R.string.ContactBirthday)));
@@ -402,10 +432,13 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             }
         }
         items.add(UItem.asShadow(birthdayInfo));
+        }
 
-        if (BadgesController.INSTANCE.hasBadge() && nowPlayingService != null) {
+        if (!isBotProfile && BadgesController.INSTANCE.hasBadge() && nowPlayingService != null) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_NOW_PLAYING, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.msg_filled_data_music, getString(R.string.ScrobblingService), null, nowPlayingService.getDisplayName()));
         }
+        channelRow = -1;
+        if (!isBotProfile) {
         channelRow = items.size();
         if (channel == null) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_CHANNEL, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_filled_menu_channels, getString(R.string.EditProfileChannelTitle), null, getString(R.string.EditProfileChannelAdd)));
@@ -418,7 +451,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         if (hadLocation) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_LOCATION, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.filled_location, getString(R.string.EditProfileLocation)));
         }
-        if (bots != null && !bots.isEmpty()) {
+        }
+        if (!isBotProfile && bots != null && !bots.isEmpty()) {
             final StringBuilder value = new StringBuilder();
             for (final TL_account.TL_connectedBot bot : bots) {
                 final TLRPC.User botUser = MessagesController.getInstance(currentAccount).getUser(bot.bot_id);
@@ -428,10 +462,12 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 }
             }
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_AI, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.premium_ai_editor, getString(R.string.EditProfileChatAutomation), value));
-        } else {
+        } else if (!isBotProfile) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_AI, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.premium_ai_editor, applyNewSpan(getString(R.string.EditProfileChatAutomation))));
         }
+        if (!isBotProfile) {
         items.add(UItem.asShadow(-3, getString(R.string.EditProfileChatAutomationInfo)));
+        }
         final boolean hasAddAccount = UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT;
         if (hasAddAccount) {
             addAccountRow = items.size();
@@ -677,6 +713,16 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         firstNameEdit.setText(currentFirstName = user.first_name);
         lastNameEdit.setText(currentLastName = user.last_name);
         bioEdit.setText(currentBio = userFull.about);
+        if (isBotProfile) {
+            com.exteragram.messenger.utils.MoGramBotTools.loadBotInfo(currentAccount, (botAbout, botDescription) -> {
+                if (botDescription != null) {
+                    currentBotDescription = botDescription;
+                    if (botDescEdit != null && !hasChanges()) {
+                        botDescEdit.setText(currentBotDescription);
+                    }
+                }
+            });
+        }
         birthday = currentBirthday = userFull.birthday;
         if ((userFull.flags2 & 64) != 0) {
             currentChannel = userFull.personal_channel_id;
@@ -708,6 +754,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             !TextUtils.equals(currentFirstName == null ? "" : currentFirstName, firstNameEdit.getText().toString()) ||
             !TextUtils.equals(currentLastName == null ? "" : currentLastName, lastNameEdit.getText().toString()) ||
             !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString()) ||
+            (isBotProfile && botDescEdit != null && !TextUtils.equals(currentBotDescription == null ? "" : currentBotDescription, botDescEdit.getText().toString())) ||
             !birthdaysEqual(currentBirthday, birthday) ||
             currentChannel != (channel != null ? channel.id : 0)
         );
@@ -731,6 +778,22 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         if (error && TextUtils.isEmpty(firstNameEdit.getText())) {
             BotWebViewVibrationEffect.APP_ERROR.vibrate();
             AndroidUtilities.shakeViewSpring(firstNameEdit, shiftDp = -shiftDp);
+            return;
+        }
+
+        if (isBotProfile) {
+            doneButton.setLoading(true, true);
+            String botName = firstNameEdit.getText().toString().trim();
+            String botAbout = bioEdit.getText().toString();
+            String botDescription = botDescEdit != null ? botDescEdit.getText().toString() : null;
+            com.exteragram.messenger.utils.MoGramBotTools.setBotInfo(currentAccount, botName, botAbout, botDescription, (ok, err) -> {
+                doneButton.setLoading(false, true);
+                if (ok) {
+                    finishFragment();
+                } else {
+                    BulletinFactory.of(this).createErrorBulletin(getString(R.string.MoGramBotSaveFailed) + (err != null ? ": " + err : "")).show();
+                }
+            });
             return;
         }
 
