@@ -1440,6 +1440,15 @@ void Datacenter::onHandshakeComplete(Handshake *handshake, int64_t keyId, ByteAr
     }
 }
 
+void Datacenter::installPermAuthKey(ByteArray *key, int64_t keyId) {
+    if (authKeyPerm != nullptr) {
+        delete authKeyPerm;
+    }
+    authKeyPerm = key;
+    authKeyPermId = keyId;
+    lastInitVersion = 0;
+}
+
 void Datacenter::exportAuthorization() {
     if (exportingAuthorization || isCdnDatacenter) {
         return;

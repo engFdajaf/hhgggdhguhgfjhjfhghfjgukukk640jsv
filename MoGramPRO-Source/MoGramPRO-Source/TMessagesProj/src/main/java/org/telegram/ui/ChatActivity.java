@@ -3689,6 +3689,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (com.exteragram.messenger.utils.MoGramChatsPrivacy.isLocked(currentAccount, dialog_id)) {
+            com.exteragram.messenger.utils.MoGramChatsPrivacy.relockDialog(currentAccount, dialog_id);
+        }
         if (swipeActionsHelper != null) {
             swipeActionsHelper.detach();
         }
@@ -9478,6 +9481,10 @@ public class ChatActivity extends BaseFragment implements
                     chatActivityEnterView.restoreVoiceRecording(once, timerStart);
                 }
             });
+        }
+
+        if (com.exteragram.messenger.utils.MoGramChatsPrivacy.isLockedAndNotUnlocked(currentAccount, dialog_id)) {
+            com.exteragram.messenger.utils.MoGramChatsPrivacy.attachLockOverlay(this, (android.view.ViewGroup) fragmentView, () -> {});
         }
 
         return fragmentView;

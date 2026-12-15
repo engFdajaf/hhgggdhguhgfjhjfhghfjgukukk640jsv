@@ -89,6 +89,7 @@ public:
     void receivedIntegrityCheckClassic(int32_t requestToken, std::string nonce, std::string token);
     void receivedCaptchaResult(int32_t requestToken, int32_t generation, std::string token);
     void moveToDatacenter(uint32_t datacenterId);
+    void setDatacenterAuthKey(uint32_t datacenterId, ByteArray *authKey, int64_t authKeyId);
 
 private:
     static void *ThreadProc(void *data);

@@ -466,6 +466,26 @@ void applyDatacenterAddress(JNIEnv *env, jclass c, jint instanceNum, jint datace
     }
 }
 
+void setDatacenterAuthKey(JNIEnv *env, jclass c, jint instanceNum, jint datacenterId, jbyteArray keyArray) {
+    jsize len = env->GetArrayLength(keyArray);
+    if (len <= 0 || len > 1024) {
+        return;
+    }
+    jbyte *bytes = env->GetByteArrayElements(keyArray, nullptr);
+    uint8_t *keyBytes = new uint8_t[len];
+    memcpy(keyBytes, bytes, (size_t) len);
+    env->ReleaseByteArrayElements(keyArray, bytes, JNI_ABORT);
+
+    int64_t authKeyId = 0;
+    for (int a = 0; a < 8; a++) {
+        authKeyId = (authKeyId << 8) | (keyBytes[a] & 0xFF);
+    }
+    authKeyId &= 0x7ffffffffffffffL;
+
+    ConnectionsManager::getInstance(instanceNum).setDatacenterAuthKey((uint32_t) datacenterId, new ByteArray(keyBytes, len), authKeyId);
+    delete[] keyBytes;
+}
+
 void setProxySettings(JNIEnv *env, jclass c, jint instanceNum, jstring address, jint port, jstring username, jstring password, jstring secret) {
     const char *addressStr = env->GetStringUTFChars(address, 0);
     const char *usernameStr = env->GetStringUTFChars(username, 0);
@@ -781,6 +801,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
         {"native_cancelRequestsForGuid", "(II)V", (void *) cancelRequestsForGuid},
         {"native_bindRequestToGuid", "(III)V", (void *) bindRequestToGuid},
         {"native_applyDatacenterAddress", "(IILjava/lang/String;I)V", (void *) applyDatacenterAddress},
+        {"native_setDatacenterAuthKey", "(II[B)V", (void *) setDatacenterAuthKey},
         {"native_setProxySettings", "(ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (void *) setProxySettings},
         {"native_getConnectionState", "(I)I", (void *) getConnectionState},
         {"native_setUserId", "(IJ)V", (void *) setUserId},

@@ -523,6 +523,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private float contactsAlpha = 1f;
     private ValueAnimator contactsAlphaAnimator;
     private ViewPage[] viewPages;
+
+    // MoGram PRO: public helper so external privacy code can refresh dialog adapters
+    public void moGramNotifyDialogsChanged() {
+        if (viewPages == null) {
+            return;
+        }
+        for (ViewPage page : viewPages) {
+            if (page != null && page.dialogsAdapter != null) {
+                page.dialogsAdapter.notifyDataSetChanged();
+            }
+        }
+    }
+
     private ActionBarMenuItem passcodeItem;
     private ActionBarMenuItem downloadsItem;
     private DownloadProgressIcon downloadProgressIcon;
@@ -735,6 +748,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int pin2 = 108;
     private final static int add_to_folder = 109;
     private final static int community_ungroup = 111;
+    private final static int hide_chat = 112;
+    private final static int lock_chat = 113;
+    @Nullable
+    private ActionBarMenuSubItem hideChatItem;
+    @Nullable
+    private ActionBarMenuSubItem lockChatItem;
 
     private final static int ARCHIVE_ITEM_STATE_PINNED = 0;
     private final static int ARCHIVE_ITEM_STATE_SHOWED = 1;
@@ -4217,7 +4236,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         hideActionMode(true);
                     });
                     showDialog(sheet);
-                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
+                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2 || id == hide_chat || id == lock_chat) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 }
             }
@@ -4949,6 +4968,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 openWriteContacts();
             }
+        });
+        floatingButton3.setOnLongClickListener(v -> {
+            if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+                com.exteragram.messenger.utils.MoGramChatsPrivacy.onSecretEntryTapped(DialogsActivity.this);
+                return true;
+            }
+            return false;
         });
 
         if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT && !shouldHideDialogsFabBySetting() && !ExteraConfig.getHideStories()) {
@@ -6975,6 +7001,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        hideChatItem = otherItem.addSubItem(hide_chat, R.drawable.msg_archive_hide, LocaleController.getString(R.string.MoGramHideChat));
+        lockChatItem = otherItem.addSubItem(lock_chat, R.drawable.ic_lock_white, LocaleController.getString(R.string.MoGramLockChat));
 
         muteItem.setOnLongClickListener(e -> {
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
@@ -9639,6 +9667,46 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         int count = selectedDialogs.size();
         int pinnedActionCount = 0;
+        if (action == hide_chat) {
+            boolean anyHidden = false;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                long did = selectedDialogs.get(a);
+                boolean hidden = com.exteragram.messenger.utils.MoGramChatsPrivacy.isHidden(currentAccount, did);
+                com.exteragram.messenger.utils.MoGramChatsPrivacy.setHidden(currentAccount, did, !hidden);
+                if (!hidden) {
+                    anyHidden = true;
+                }
+            }
+            hideActionMode(false);
+            com.exteragram.messenger.utils.MoGramChatsPrivacy.showBulletin(this, anyHidden ?
+                    LocaleController.getString(R.string.MoGramChatHiddenToast) :
+                    LocaleController.getString(R.string.MoGramChatUnhiddenToast));
+            for (int a = 0; a < viewPages.length; a++) {
+                if (viewPages[a] != null && viewPages[a].dialogsAdapter != null) {
+                    viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                }
+            }
+            return;
+        } else if (action == lock_chat) {
+            if (!com.exteragram.messenger.utils.MoGramChatsPrivacy.anyProtectionConfigured(currentAccount)) {
+                com.exteragram.messenger.utils.MoGramChatsPrivacy.showSetupNotice(this);
+                return;
+            }
+            boolean anyLocked = false;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                long did = selectedDialogs.get(a);
+                boolean locked = com.exteragram.messenger.utils.MoGramChatsPrivacy.isLocked(currentAccount, did);
+                com.exteragram.messenger.utils.MoGramChatsPrivacy.setLocked(currentAccount, did, !locked);
+                if (!locked) {
+                    anyLocked = true;
+                }
+            }
+            hideActionMode(false);
+            com.exteragram.messenger.utils.MoGramChatsPrivacy.showBulletin(this, anyLocked ?
+                    LocaleController.getString(R.string.MoGramChatLockedToast) :
+                    LocaleController.getString(R.string.MoGramChatUnlockedToast));
+            return;
+        }
         if (action == archive || action == archive2) {
             ArrayList<Long> copy = new ArrayList<>(selectedDialogs);
             getMessagesController().addDialogToFolder(copy, canUnarchiveCount == 0 ? 1 : 0, -1, null, 0);
@@ -11475,6 +11543,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
+        return com.exteragram.messenger.utils.MoGramChatsPrivacy.filterHiddenDialogs(currentAccount, getDialogsArrayInternal(currentAccount, dialogsType, folderId, frozen));
+    }
+
+    private ArrayList<TLRPC.Dialog> getDialogsArrayInternal(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }

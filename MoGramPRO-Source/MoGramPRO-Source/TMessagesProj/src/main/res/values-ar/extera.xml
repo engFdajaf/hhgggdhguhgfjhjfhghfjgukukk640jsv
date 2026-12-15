@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
 
- This is the source code of exteraGram for Android.
+ This is the source code of MoGram for Android.
 
  We do not and cannot prevent the use of our code,
  but be respectful and credit the original author.
 
- Copyright @exteraGram, 2022-2026
+ Copyright @MoGram, 2022-2026
 
 -->
 <resources>
     <string name="Preferences">تفضيلات MoGram Lite</string>
-    <string name="BasedOnExteraGram">مبني على exteraGram</string>
+    <string name="BasedOnExteraGram">مبني على MoGram</string>
     <!-- Main Menu -->
     <string name="Links">الروابط</string>
     <string name="Crowdin">تَرْجَمَة</string>
@@ -161,7 +161,7 @@
     <string name="WeatherSettingsInfo">اختر كيفية تحديد الموقع لعرض الطقس في  البحت </string>
     <string name="WeatherLocation">اكتشاف الموقع </string>
     <string name="WeatherLocationPermissionNo">
-يحتاج تطبيق exteraGram إلى الوصول إلى موقعك لعرض الطقس الحالي</string>
+يحتاج تطبيق MoGram إلى الوصول إلى موقعك لعرض الطقس الحالي</string>
     <string name="WeatherLocationPermissionGrant">منح الادن </string>
     <string name="WeatherLocationServicesEnable">تفعيل الموقع </string>
     <string name="WeatherPillTopInfo">اعدادات التطبيقات المصغرة ل مدكس بيل </string>
@@ -424,10 +424,10 @@
     <string name="BoostyPeopleCount_few">%1$d أشخاص</string>
     <string name="BoostyPeopleCount_many">%1$d شخص</string>
     <string name="BoostyPeopleCount_other">%1$d شخص</string>
-    <string name="BoostyInfo">ادعم **exteraGram** بنشاط على **Boosty**.</string>
+    <string name="BoostyInfo">ادعم **MoGram** بنشاط على **Boosty**.</string>
     <string name="BoostyInfo2">شكراً لدعمك!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">تثبيت الإضافات متاح فقط في النسخة **الكاملة** من **exteraGram**.</string>
+    <string name="PluginsNotSupported">تثبيت الإضافات متاح فقط في النسخة **الكاملة** من **MoGram**.</string>
     <string name="PluginsEngine">محرك الإضافات</string>
     <string name="EnablePluginsEngine">تمكين محرك الإضافات</string>
     <string name="PluginDisableError">فشل في تعطيل **%1$s**.</string>
@@ -499,7 +499,7 @@
     <string name="TapToCopy">اضغط للنسخ</string>
     <string name="ProfileUsesEmojiPack">يستخدم هذا الملف الشخصي إيموجي من حزمة %s لخلفيته.</string>
     <string name="GifGallerySavedHint">تم حفظ GIF في المعرض.</string>
-    <string name="LocalPremiumEmojiHint">ليس لديك اشتراك **Telegram Premium**، لذلك سيتمكن مستخدمو **exteraGram** فقط من رؤية هذا الإيموجي.</string>
+    <string name="LocalPremiumEmojiHint">ليس لديك اشتراك **Telegram Premium**، لذلك سيتمكن مستخدمو **MoGram** فقط من رؤية هذا الإيموجي.</string>
     <!-- Main Tabs -->
     <string name="HideContactsTab">إخفاء علامة تبويب جهات الاتصال</string>
     <string name="ShowContactsTab">إظهار علامة تبويب جهات الاتصال</string>
@@ -554,4 +554,169 @@
     <!-- Player -->
     <!-- Reactions -->
     <!-- Non-translatable -->
+    <string name="MoGramChatsPrivacyTitle">المحادثات المخفية والمقفلة</string>
+    <string name="MoGramChatsPrivacyEntryInfo">إخفاء المحادثات برمز PIN / البصمة، وقفل أي محادثة</string>
+    <string name="MoGramChatsPrivacyHeader">الحماية</string>
+    <string name="MoGramChatsPrivacySetPin">تعيين رمز PIN</string>
+    <string name="MoGramChatsPrivacyPinHint">أدخل رمز PIN</string>
+    <string name="MoGramChatsPrivacyPinSet">الرمز معيّن</string>
+    <string name="MoGramChatsPrivacyPinNotSet">غير معيّن</string>
+    <string name="MoGramChatsPrivacyConfirmPin">تأكيد الرمز</string>
+    <string name="MoGramChatsPrivacyPinTooShort">يجب ألا يقل الرمز عن 4 أرقام</string>
+    <string name="MoGramChatsPrivacyPinMismatch">الرمزان غير متطابقين</string>
+    <string name="MoGramChatsPrivacyPinSetToast">تم تعيين الرمز</string>
+    <string name="MoGramChatsPrivacyWrongPin">الرمز خاطئ</string>
+    <string name="MoGramChatsPrivacyPin">أدخل الرمز</string>
+    <string name="MoGramChatsPrivacyUnlock">فتح القفل</string>
+    <string name="MoGramChatsPrivacyBiometric">فتح بالبصمة</string>
+    <string name="MoGramChatsPrivacyBiometricTitle">MoGram PRO</string>
+    <string name="MoGramChatsPrivacyBiometricSubtitle">أكّد هويتك للمتابعة</string>
+    <string name="MoGramChatsPrivacyNeedPinFirst">عيّن رمز PIN أولًا</string>
+    <string name="MoGramChatsPrivacySetupNotice">لقفل المحادثات أو إخفائها يجب تعيين رمز PIN (أو تفعيل البصمة) أولًا.</string>
+    <string name="MoGramChatsPrivacySecretEntryInfo">لإظهار المحادثات المخفية: اضغط ضغطًا مطولًا على زر القلم في قائمة المحادثات. اضغط مطولًا مجددًا لإخفائها.</string>
+    <string name="MoGramHideChat">إخفاء المحادثة</string>
+    <string name="MoGramLockChat">قفل / فتح قفل المحادثة</string>
+    <string name="MoGramChatHiddenToast">تم إخفاء المحادثة. اضغط مطولًا على زر القلم للوصول إليها</string>
+    <string name="MoGramChatUnhiddenToast">المحادثة ظاهرة مجددًا</string>
+    <string name="MoGramChatLockedToast">تم قفل المحادثة</string>
+    <string name="MoGramChatUnlockedToast">تم فتح قفل المحادثة</string>
+    <string name="MoGramChatLockedTitle">المحادثة مقفلة</string>
+    <string name="MoGramChatLockedDesc">هذه المحادثة محمية. افتح القفل لعرض محتواها.</string>
+    <string name="MoGramHiddenChatsNone">لا توجد محادثات مخفية. اضغط مطولًا على محادثة واختر "إخفاء المحادثة".</string>
+    <string name="MoGramHiddenChatsRevealed">المحادثات المخفية ظاهرة الآن</string>
+    <string name="MoGramHiddenChatsHiddenAgain">أُخفيت المحادثات المخفية مجددًا</string>
+    <string name="MoGramHideLockedNotificationContent">إخفاء محتوى الإشعارات للمحادثات المقفلة</string>
+    <string name="MoGramUnhideAllChats">إظهار كل المحادثات المخفية</string>
+    <string name="MoGramUnlockAllChats">إزالة القفل عن كل المحادثات</string>
+    <string name="MoGramHiddenCount">المحادثات المخفية</string>
+    <string name="MoGramLockedCount">المحادثات المقفلة</string>
+    <string name="MoGramHideStoryViews">إخفاء مشاهدة الستوري (وضع الشبح للستوري)</string>
+    <string name="MoGramHideStoryViewsInfo">لن تظهر قصص تشاهدها كمشاهدة لأصحابها. قائمة مشاهدي البث المباشر يديرها السيرفر ولا يمكن لأي عميل إخفاءها.</string>
+    <string name="MoGramBotToolsTitle">أدوات البوت</string>
+    <string name="MoGramBotToolsIntro">تجميد وقتل وتطهير وتعديل حساب البوت</string>
+    <string name="MoGramBotToolsIdentity">الهوية</string>
+    <string name="MoGramBotToolsKilling">قتل البوت (الرد التلقائي)</string>
+    <string name="MoGramBotToolsMembers">الأعضاء</string>
+    <string name="MoGramBotToolsInfo">هذه الأدوات متاحة لحسابات البوتات فقط.</string>
+    <string name="MoGramBotFreeze">تجميد البوت</string>
+    <string name="MoGramBotFreezeConfirm">سيتم تغيير اسم البوت إلى "Telegram" ووصفه إلى "اشعارات الخدمة". سيتم حفظ اسمك الأصلي لاستعادته.</string>
+    <string name="MoGramBotUnfreezeConfirm">استعادة الاسم والوصف الأصليين للبوت؟</string>
+    <string name="MoGramBotUnfreeze">إلغاء التجميد</string>
+    <string name="MoGramBotEditName">تعديل اسم البوت</string>
+    <string name="MoGramBotEditAbout">تعديل الوصف / النبذة</string>
+    <string name="MoGramBotKillBot">قتل البوت (الرد على الجميع تلقائيًا)</string>
+    <string name="MoGramBotKillReply">نص الرد التلقائي</string>
+    <string name="MoGramBotPurgeMembers">تطهير الأعضاء (مع استثناء المشرفين)</string>
+    <string name="MoGramBotPurgePick">اختر محادثة</string>
+    <string name="MoGramBotPurgeConfirm">سيتم إزالة جميع الأعضاء العاديين من هذه المحادثة (يتم استثناء المشرفين والمالك). لا يمكن التراجع. متابعة؟</string>
+    <string name="MoGramBotPurgeDone">تم تطهير الأعضاء</string>
+    <string name="MoGramBotPurgeFailed">فشل التطهير</string>
+    <string name="MoGramBotNoAdminChats">لا توجد قنوات أو مجموعات تملك فيها صلاحية مشرف</string>
+    <string name="MoGramBotLogin">دخول بوت</string>
+    <string name="MoGramBotLoginInfo">أدخل توكن البوت لتسجيل الدخول به كحساب كامل.</string>
+    <string name="MoGramBotLoginBadToken">توكن البوت غير صالح</string>
+    <string name="MoGramBotLoginTimeout">لم يستجب السيرفر. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="MoGramSecurityNotificationTitle">حماية MoGram</string>
+    <string name="MoGramSecurityNotificationText">تم إنهاء جلسة غير موثوقة تلقائيًا: %1$s (%2$s)</string>
+    <string name="MoGramSecurityChannel">تنبيهات حماية MoGram</string>
+    <string name="MoGramSecurityLogTitle">سجل الحماية</string>
+    <string name="MoGramSecurityLogHint">كل عملية حماية تُسجَّل هنا بالتفصيل الكامل: الجهاز، المنصة، النظام، التطبيق، عنوان IP، الدولة والوقت.</string>
+    <string name="MoGramSecurityLogVerify">فحص السلامة</string>
+    <string name="MoGramSecurityLogExport">تصدير</string>
+    <string name="MoGramSecurityLogClear">مسح السجل</string>
+    <string name="MoGramSecurityLogClearConfirm">حذف جميع أحداث الحماية المسجلة؟ لا يمكن التراجع.</string>
+    <string name="MoGramSecurityLogIntegrityOk">سلامة السجل مؤكدة — لا تلاعب</string>
+    <string name="MoGramSecurityLogIntegrityBad">تحذير: فشل فحص سلامة السجل — تم تعديله أو تلفه</string>
+    <string name="MoGramSecurityLogEmpty">لا توجد أحداث حماية مسجلة بعد</string>
+    <string name="MoGramSecurityEndOtherSessions">إنهاء كل الجلسات الأخرى</string>
+    <string name="MoGramSecurityEndOtherConfirm">تسجيل الخروج من كل الأجهزة الأخرى المتصلة بهذا الحساب؟</string>
+    <string name="MoGramSecurityEndOtherDone">تم إنهاء الجلسات</string>
+    <string name="MoGramSecAccount">حساب</string>
+    <string name="MoGramSecEvUnlockOk">تم فتح القفل بنجاح</string>
+    <string name="MoGramSecEvUnlockFail">محاولة فتح قفل فاشلة</string>
+    <string name="MoGramSecEvPinSet">تم تعيين رمز PIN</string>
+    <string name="MoGramSecEvPinChanged">تم تغيير رمز PIN</string>
+    <string name="MoGramSecEvChatHidden">تم إخفاء محادثة</string>
+    <string name="MoGramSecEvChatUnhidden">تم إظهار محادثة</string>
+    <string name="MoGramSecEvChatLocked">تم قفل محادثة</string>
+    <string name="MoGramSecEvChatUnlocked">تم فتح قفل محادثة</string>
+    <string name="MoGramSecEvRevealed">تم كشف المحادثات المخفية</string>
+    <string name="MoGramSecEvConcealed">تم إخفاء المحادثات المخفية من جديد</string>
+    <string name="MoGramSecEvNewSession">رصد جلسة جديدة</string>
+    <string name="MoGramSecEvSessionKilled">تم إنهاء الجلسة تلقائيًا</string>
+    <string name="MoGramSecEvSessionsReset">تم إنهاء الجلسة يدويًا</string>
+    <string name="MoGramSecEvProtectionOn">تم تفعيل وضع الحماية</string>
+    <string name="MoGramSecEvProtectionOff">تم إيقاف وضع الحماية</string>
+    <string name="MoGramSecEvLogCleared">تم مسح سجل الحماية</string>
+    <string name="MoGramSecEvTamper">تم رصد محاولة تلاعب</string>
+    <string name="MoGramAutoPostTitle">النشر التلقائي</string>
+    <string name="MoGramAutoPostEntryInfo">جدولة رسائل للقنوات والمجموعات وإرسالها تلقائياً</string>
+    <string name="MoGramAutoPostMaster">النشر التلقائي</string>
+    <string name="MoGramAutoPostMasterHint">مفتاح التشغيل لكل المهام. تعمل المهام أثناء تشغيل التطبيق.</string>
+    <string name="MoGramAutoPostTasks">المهام</string>
+    <string name="MoGramAutoPostAddTask">مهمة جديدة</string>
+    <string name="MoGramAutoPostEditTitle">تعديل المهمة</string>
+    <string name="MoGramAutoPostEmpty">لا توجد مهام بعد. اضغط «مهمة جديدة» للبدء.</string>
+    <string name="MoGramAutoPostTargets">الوجهات</string>
+    <string name="MoGramAutoPostTargetsHint">روابط أو @يوزرات — واحد في كل سطر. ويُقبل رقم المحادثة الرقمي أيضاً.</string>
+    <string name="MoGramAutoPostMessages">الرسائل</string>
+    <string name="MoGramAutoPostAddText">إضافة نص</string>
+    <string name="MoGramAutoPostAttachMedia">إرفاق وسائط</string>
+    <string name="MoGramAutoPostNoMessages">لا توجد رسائل بعد — أضف نصاً أو أرفق وسائط.</string>
+    <string name="MoGramAutoPostAdd">إضافة</string>
+    <string name="MoGramAutoPostSchedule">التوقيت</string>
+    <string name="MoGramAutoPostSpecificTime">وقت محدد</string>
+    <string name="MoGramAutoPostIntervalMode">تكرار دوري</string>
+    <string name="MoGramAutoPostPickTime">اختيار التاريخ والوقت</string>
+    <string name="MoGramAutoPostNoTimes">لم يتم تحديد مواعيد بعد.</string>
+    <string name="MoGramAutoPostEvery">كل</string>
+    <string name="MoGramAutoPostMinutes">دقيقة</string>
+    <string name="MoGramAutoPostHours">ساعة</string>
+    <string name="MoGramAutoPostDays">يوم</string>
+    <string name="MoGramAutoPostRepeats">عدد التكرارات (0 = بلا نهاية)</string>
+    <string name="MoGramAutoPostOptions">خيارات</string>
+    <string name="MoGramAutoPostEnabledTask">المهمة مفعّلة</string>
+    <string name="MoGramAutoPostSilent">إرسال صامت</string>
+    <string name="MoGramAutoPostSignature">توقيع تلقائي (اختياري)</string>
+    <string name="MoGramAutoPostMissed">عند فوات الموعد</string>
+    <string name="MoGramAutoPostMissedSend">إرسال عند أقرب فتح</string>
+    <string name="MoGramAutoPostMissedSkip">تجاهل</string>
+    <string name="MoGramAutoPostSave">حفظ المهمة</string>
+    <string name="MoGramAutoPostDeleteTask">حذف المهمة</string>
+    <string name="MoGramAutoPostDeleteConfirm">حذف هذه المهمة؟ سيتوقف الإرسال المجدول.</string>
+    <string name="MoGramAutoPostNext">الإرسال القادم</string>
+    <string name="MoGramAutoPostSent">أُرسلت</string>
+    <string name="MoGramAutoPostLastSent">آخر إرسال</string>
+    <string name="MoGramAutoPostLastErr">آخر خطأ</string>
+    <string name="MoGramAutoPostTargetsShort">وجهة</string>
+    <string name="MoGramAutoPostOnceAt">في</string>
+    <string name="MoGramAutoPostNoSchedule">بدون توقيت</string>
+    <string name="MoGramAutoPostNeedTargets">أضف وجهة واحدة على الأقل</string>
+    <string name="MoGramAutoPostNeedMessages">أضف رسالة واحدة على الأقل</string>
+    <string name="MoGramAutoPostNeedSchedule">حدد وقتاً أو فترة تكرار</string>
+    <string name="MoGramAutoPostSaved">تم حفظ المهمة</string>
+    <string name="MoGramAutoPostMediaAttached">تم إرفاق الوسائط</string>
+    <string name="MoGramAutoPostMediaError">تعذر إرفاق الوسائط</string>
+    <string name="MoGramAutoPostHeroDesc">جدول أي رسالة لأي قناة أو مجموعة — بالتوقيت الذي تريده</string>
+    <string name="MoGramAutoPostStatusOn">مفعّلة</string>
+    <string name="MoGramAutoPostStatusOff">متوقفة</string>
+    <string name="MoGramAutoPostOpenChat">💬  إنشاء الرسائل في محادثة</string>
+    <string name="MoGramAutoPostOpenChatHint">افتح محادثة خاصة (مثل الرسائل المحفوظات) وأرسل أي رسائل بأي شكل — نص، صور، فيديو، ملفات، صوت — وستُضاف تلقائياً إلى المهمة.</string>
+    <string name="MoGramAutoPostInTask">رسائل المهمة:</string>
+    <string name="MoGramAutoPostCaptured">تمت إضافة %d رسالة إلى المهمة</string>
+    <string name="MoGramAutoPostManageTargets">إدارة الوجهات</string>
+    <string name="MoGramAutoPostRemoveMessage">إزالة هذه الرسالة من المهمة؟</string>
+    <string name="MoGramAutoPostDeleteTimeHint">اضغط على الوقت لإزالته</string>
+    <string name="MoGramAutoPostRepeatEndless">بلا نهاية</string>
+    <string name="MoGramSessionLogin">تسجيل بملف جلسة</string>
+    <string name="MoGramSessionLoginInfo">الصق جلسة Telethon / Pyrogram / GramJS كنص، أو اختر أي ملف جلسة: ‎.session أو JSON أو أرشيف ZIP أو tdata من تليجرام ديسكتوب.</string>
+    <string name="MoGramSessionPickFile">اختيار ملف جلسة / ZIP / tdata</string>
+    <string name="MoGramSessionLoginImport">استيراد</string>
+    <string name="MoGramSessionBadFormat">صيغة جلسة غير صالحة</string>
+    <string name="MoGramSessionDone">تم تسجيل الدخول</string>
+    <string name="MoGramSessionRejected">تم رفض مفتاح الجلسة من تليجرام (ملغاة أو منتهية).</string>
+    <string name="MoGramSessionNoSlot">لا توجد فتحة حساب فارغة. أزل حساباً وأعد المحاولة.</string>
+    <string name="MoGramSessionFailed">تعذر تسجيل الدخول بهذه الجلسة.</string>
+    <string name="MoGramSessionPassword">كلمة مرور tdata</string>
+    <string name="MoGramSessionPasswordInfo">هذا الملف tdata محمي بكلمة مرور محلية. أدخلها لاستيراد الجلسة.</string>
 </resources>

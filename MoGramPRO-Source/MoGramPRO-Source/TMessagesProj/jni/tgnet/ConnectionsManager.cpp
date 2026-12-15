@@ -3680,6 +3680,23 @@ void ConnectionsManager::applyDatacenterAddress(uint32_t datacenterId, std::stri
     });
 }
 
+void ConnectionsManager::setDatacenterAuthKey(uint32_t datacenterId, ByteArray *authKey, int64_t authKeyId) {
+    scheduleTask([this, datacenterId, authKey, authKeyId] {
+        Datacenter *datacenter = getDatacenterWithId(datacenterId);
+        if (datacenter == nullptr) {
+            initDatacenters();
+            datacenter = getDatacenterWithId(datacenterId);
+        }
+        if (datacenter != nullptr) {
+            datacenter->installPermAuthKey(authKey, authKeyId);
+            saveConfig();
+            updateDcSettings(datacenterId, false, false);
+        } else {
+            delete authKey;
+        }
+    });
+}
+
 ConnectionState ConnectionsManager::getConnectionState() {
     return connectionState;
 }

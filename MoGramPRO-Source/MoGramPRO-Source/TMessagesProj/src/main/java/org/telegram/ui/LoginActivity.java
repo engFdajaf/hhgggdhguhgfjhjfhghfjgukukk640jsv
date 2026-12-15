@@ -392,6 +392,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private static final int DONE_TYPE_ACTION = 1;
 
     private final static int done_button = 1;
+    private final static int bot_login_item = 15;
 
     private Runnable emailChangeFinishCallback;
     private @Nullable Runnable emailChangeSkipCallback;
@@ -586,11 +587,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         actionBar.setAddToContainer(false);
+        actionBar.createMenu().addItem(bot_login_item, R.drawable.ic_ab_other).setContentDescription(LocaleController.getString(R.string.MoGramBotLogin));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == done_button) {
                     onDoneButtonPressed();
+                } else if (id == bot_login_item) {
+                    showBotTokenLoginDialog();
                 } else if (id == -1) {
                     if (onBackPressed(true)) {
                         finishFragment();
@@ -973,6 +977,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (newAccount) {
             ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
         }
+        // MoGram PRO: pre-warm the network stack (TCP + config + auth key DH handshake)
+        // while the user is still typing, so token/session login does not wait for it.
+        prewarmConnection();
         AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
         if (fragmentView != null) {
             fragmentView.requestLayout();
@@ -1186,17 +1193,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         return false;
     }
 
-    @Override
-    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
-        super.onActivityResultFragment(requestCode, resultCode, data);
-        if (requestCode == REQUEST_CODE_PHONE_NUMBER_HINT && currentViewNum == VIEW_PHONE_INPUT && views[currentViewNum] instanceof PhoneView) {
-            ((PhoneView) views[currentViewNum]).handlePhoneNumberHintResult(resultCode, data);
-            return;
-        }
-        LoginActivityRegisterView registerView = (LoginActivityRegisterView) views[VIEW_REGISTER];
-        if (registerView != null) {
-            registerView.imageUpdater.onActivityResult(requestCode, resultCode, data);
-        }
+    private void onAuthSuccess(TLRPC.TL_auth_authorization res) {
+        onAuthSuccess(res, false);
     }
 
     private void needShowAlert(String title, String text) {
@@ -1724,13 +1722,328 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         onAuthSuccess(res);
     }
 
-    private void onAuthSuccess(TLRPC.TL_auth_authorization res) {
-        onAuthSuccess(res, false);
+    /** MoGram PRO: bot-token login as a full account, from the 3-dot menu. */
+    /** MoGram PRO: start connection + auth key creation early in the background. */
+    private void prewarmConnection() {
+        try {
+            if (UserConfig.getInstance(currentAccount).isClientActivated()) {
+                return;
+            }
+            TLRPC.TL_help_getConfig req = new TLRPC.TL_help_getConfig();
+            getConnectionsManager().sendRequest(req, null, ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagFailOnServerErrors);
+        } catch (Throwable ignore) {}
+    }
+
+    private void showBotTokenLoginDialog() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        prewarmConnection();
+        android.widget.EditText tokenInput = new android.widget.EditText(getParentActivity());
+        tokenInput.setTextSize(18);
+        tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenInput.setHint("123456:ABC-DEF...");
+        tokenInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        tokenInput.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        int pad = AndroidUtilities.dp(24);
+        android.widget.FrameLayout container = new android.widget.FrameLayout(getParentActivity());
+        container.setPadding(pad, AndroidUtilities.dp(12), pad, 0);
+        container.addView(tokenInput, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(LocaleController.getString(R.string.MoGramBotLogin));
+        builder.setMessage(LocaleController.getString(R.string.MoGramBotLoginInfo));
+        builder.setView(container);
+        builder.setPositiveButton(LocaleController.getString(R.string.MoGramBotLogin), (dialog, which) -> {
+            String token = tokenInput.getText().toString().trim();
+            if (token.isEmpty() || !token.contains(":")) {
+                BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramBotLoginBadToken)).show();
+                return;
+            }
+            mogramBotLoginToken = token;
+            mogramBotLoginSpinner = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
+            mogramBotLoginSpinner.show();
+            com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "start, tokenLen=" + token.length());
+            sendBotTokenImport(token, 1, System.currentTimeMillis());
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.show();
+    }
+
+    private String mogramBotLoginToken;
+    private AlertDialog mogramBotLoginSpinner;
+    private Runnable mogramBotLoginTimeout;
+
+    /** MoGram PRO: send the bot import request with timeout + retries so it can never hang. */
+    private void sendBotTokenImport(String token, int attempt, long startedAt) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        TLRPC.TL_auth_importBotAuthorization req = new TLRPC.TL_auth_importBotAuthorization();
+        req.flags = 0;
+        req.api_id = BuildVars.getExteraAppId();
+        req.api_hash = BuildVars.getExteraAppHash();
+        req.bot_access_token = token;
+        int mogramSendFlags = UserConfig.getInstance(currentAccount).isClientActivated() ? 0 : ConnectionsManager.RequestFlagWithoutLogin;
+        final int[] requestToken = new int[]{-1};
+        com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "send attempt " + attempt);
+        if (mogramBotLoginTimeout != null) {
+            AndroidUtilities.cancelRunOnUIThread(mogramBotLoginTimeout);
+        }
+        mogramBotLoginTimeout = () -> {
+            // no response in time — retry or bail out (never hang forever)
+            com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "TIMEOUT attempt " + attempt + " after " + (System.currentTimeMillis() - startedAt) + "ms");
+            try {
+                if (requestToken[0] != -1) {
+                    getConnectionsManager().cancelRequest(requestToken[0], false);
+                }
+            } catch (Throwable ignore) {}
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (attempt < 3) {
+                sendBotTokenImport(token, attempt + 1, System.currentTimeMillis());
+            } else {
+                dismissBotLoginSpinner();
+                BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramBotLoginTimeout)).show();
+            }
+        };
+        AndroidUtilities.runOnUIThread(mogramBotLoginTimeout, 20000);
+        requestToken[0] = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (mogramBotLoginTimeout != null) {
+                AndroidUtilities.cancelRunOnUIThread(mogramBotLoginTimeout);
+                mogramBotLoginTimeout = null;
+            }
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (response instanceof TLRPC.TL_auth_authorization) {
+                com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "success after " + (System.currentTimeMillis() - startedAt) + "ms");
+                dismissBotLoginSpinner();
+                onAuthSuccess((TLRPC.TL_auth_authorization) response);
+            } else {
+                String text = error != null && error.text != null ? error.text : "";
+                int code = error != null ? error.code : 0;
+                com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "error attempt " + attempt + " code=" + code + " text=" + text + " respClass=" + (response != null ? response.getClass().getSimpleName() : "null"));
+                java.util.regex.Matcher migrate = java.util.regex.Pattern.compile("(?:USER|PHONE|NETWORK)_MIGRATE_(\\d+)").matcher(text);
+                if (migrate.find()) {
+                    try {
+                        int targetDc = Integer.parseInt(migrate.group(1));
+                        com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("BotLogin", "manual migrate to DC" + targetDc);
+                        getConnectionsManager().moveToDatacenter(targetDc);
+                    } catch (Throwable ignore) {}
+                }
+                if (attempt < 3 && (code == 303 || text.isEmpty() || text.contains("TIMEOUT") || text.contains("-1000"))) {
+                    AndroidUtilities.runOnUIThread(() -> sendBotTokenImport(token, attempt + 1, startedAt), 800);
+                } else {
+                    dismissBotLoginSpinner();
+                    BulletinFactory.of(LoginActivity.this).createErrorBulletin(
+                            text != null && !text.isEmpty() ? text : LocaleController.getString(R.string.MoGramBotLoginBadToken)).show();
+                }
+            }
+        }), mogramSendFlags);
+    }
+
+    private void dismissBotLoginSpinner() {
+        try {
+            if (mogramBotLoginSpinner != null) {
+                mogramBotLoginSpinner.dismiss();
+                mogramBotLoginSpinner = null;
+            }
+        } catch (Throwable ignore) {}
+    }
+
+    // ==================== MoGram PRO: session-file login ====================
+
+    private static final int MOGRAM_REQUEST_CODE_SESSION_FILE = 73171;
+
+    /** MoGram PRO: import a session (string or .session file) and log in as that account. */
+    private void showSessionImportDialog() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        prewarmConnection();
+        android.widget.EditText sessionInput = new android.widget.EditText(getParentActivity());
+        sessionInput.setTextSize(16);
+        sessionInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        sessionInput.setHint("1AgFm...  /  AbCD...x8=");
+        sessionInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        sessionInput.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        int pad = AndroidUtilities.dp(24);
+        android.widget.LinearLayout container = new android.widget.LinearLayout(getParentActivity());
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        container.setPadding(pad, AndroidUtilities.dp(12), pad, 0);
+        container.addView(sessionInput, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        android.widget.TextView pickFileButton = new android.widget.TextView(getParentActivity());
+        pickFileButton.setText("\u270E " + LocaleController.getString(R.string.MoGramSessionPickFile));
+        pickFileButton.setTextSize(15);
+        pickFileButton.setTextColor(getThemedColor(Theme.key_dialogTextBlue2));
+        pickFileButton.setPadding(0, AndroidUtilities.dp(14), 0, AndroidUtilities.dp(4));
+        pickFileButton.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                startActivityForResult(intent, MOGRAM_REQUEST_CODE_SESSION_FILE);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
+        container.addView(pickFileButton, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(LocaleController.getString(R.string.MoGramSessionLogin));
+        builder.setMessage(LocaleController.getString(R.string.MoGramSessionLoginInfo));
+        builder.setView(container);
+        builder.setPositiveButton(LocaleController.getString(R.string.MoGramSessionLoginImport), (dialog, which) -> {
+            String text = sessionInput.getText().toString().trim();
+            if (text.isEmpty()) {
+                return;
+            }
+            importParsedSession(com.exteragram.messenger.utils.MoGramSessionImport.parseString(text));
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.show();
+    }
+
+    private void importParsedSession(com.exteragram.messenger.utils.MoGramSessionImport.Parsed parsed) {
+        if (parsed == null) {
+            BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramSessionBadFormat)).show();
+            return;
+        }
+        final AlertDialog[] progressDialog = new AlertDialog[]{new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER)};
+        progressDialog[0].show();
+        com.exteragram.messenger.utils.MoGramSessionImport.login(this, parsed, (result, importedAccount, info) -> {
+            try {
+                if (progressDialog[0] != null) {
+                    progressDialog[0].dismiss();
+                }
+            } catch (Exception ignore) {}
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_OK) {
+                BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.drawable.msg_saved, AndroidUtilities.replaceTags("<b>" + LocaleController.getString(R.string.MoGramSessionDone) + "</b> " + (info != null ? info : ""))).show();
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        if (getParentActivity() instanceof LaunchActivity) {
+                            LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
+                            if (importedAccount != UserConfig.selectedAccount) {
+                                launchActivity.switchToAccount(importedAccount, true, obj -> new MainTabsActivity());
+                            }
+                        }
+                        finishFragment();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }, 600);
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_KEY_REJECTED) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionRejected) + (info != null ? "\n\n" + info : ""));
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_NO_FREE_SLOT) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionNoSlot));
+            } else {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionFailed) + (info != null ? "\n\n" + info : ""));
+            }
+        });
+    }
+
+    /** MoGram PRO: import a picked file (session/zip/json/tdata) with password retry. */
+    private void importSessionFromUri(android.net.Uri uri, String tdataPassword) {
+        final AlertDialog[] progressDialog = new AlertDialog[]{new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER)};
+        progressDialog[0].show();
+        com.exteragram.messenger.utils.MoGramSessionImport.importUri(this, uri, tdataPassword, (result, importedAccount, info) -> {
+            try {
+                if (progressDialog[0] != null) {
+                    progressDialog[0].dismiss();
+                    progressDialog[0] = null;
+                }
+            } catch (Exception ignore) {}
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_PASSWORD_NEEDED) {
+                showTdataPasswordDialog(uri);
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_OK) {
+                BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.drawable.msg_saved, AndroidUtilities.replaceTags("<b>" + LocaleController.getString(R.string.MoGramSessionDone) + "</b> " + (info != null ? info : ""))).show();
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        if (getParentActivity() instanceof LaunchActivity) {
+                            LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
+                            if (importedAccount != UserConfig.selectedAccount) {
+                                launchActivity.switchToAccount(importedAccount, true, obj -> new MainTabsActivity());
+                            }
+                        }
+                        finishFragment();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }, 600);
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_BAD_FORMAT) {
+                BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramSessionBadFormat)).show();
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_NO_FREE_SLOT) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionNoSlot));
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_KEY_REJECTED) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionRejected) + (info != null ? "\n\n" + info : ""));
+            } else if (result != com.exteragram.messenger.utils.MoGramSessionImport.RESULT_OK) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionFailed) + (info != null ? "\n\n" + info : ""));
+            }
+        });
+    }
+
+    /** MoGram PRO: ask for the tdata passcode and retry. */
+    private void showTdataPasswordDialog(android.net.Uri uri) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        android.widget.EditText passwordInput = new android.widget.EditText(getParentActivity());
+        passwordInput.setTextSize(18);
+        passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passwordInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        int pad = AndroidUtilities.dp(24);
+        android.widget.FrameLayout container = new android.widget.FrameLayout(getParentActivity());
+        container.setPadding(pad, AndroidUtilities.dp(12), pad, 0);
+        container.addView(passwordInput, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(getParentActivity())
+                .setTitle(LocaleController.getString(R.string.MoGramSessionPassword))
+                .setMessage(LocaleController.getString(R.string.MoGramSessionPasswordInfo))
+                .setView(container)
+                .setPositiveButton(LocaleController.getString(R.string.Continue), (dialog, which) -> {
+                    String pass = passwordInput.getText().toString();
+                    importSessionFromUri(uri, pass == null ? "" : pass);
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .show();
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode == MOGRAM_REQUEST_CODE_SESSION_FILE) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    importSessionFromUri(data.getData(), null);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+            return;
+        }
+        if (requestCode == REQUEST_CODE_PHONE_NUMBER_HINT && currentViewNum == VIEW_PHONE_INPUT && views[currentViewNum] instanceof PhoneView) {
+            ((PhoneView) views[currentViewNum]).handlePhoneNumberHintResult(resultCode, data);
+            return;
+        }
+        LoginActivityRegisterView registerView = (LoginActivityRegisterView) views[VIEW_REGISTER];
+        if (registerView != null) {
+            registerView.imageUpdater.onActivityResult(requestCode, resultCode, data);
+        }
     }
 
     private boolean pendingSwitchingAccount;
 
     private void onAuthSuccess(TLRPC.TL_auth_authorization res, boolean afterSignup) {
+        try {
+            com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("onAuthSuccess", "user=" + (res.user != null ? res.user.id : -1) + " bot=" + (res.user != null && res.user.bot) + " afterSignup=" + afterSignup);
+        } catch (Throwable ignore) {}
         MessagesController.getInstance(currentAccount).cleanup();
         ConnectionsManager.getInstance(currentAccount).setUserId(res.user.id);
         UserConfig.getInstance(currentAccount).clearConfig();
@@ -1761,6 +2074,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
 
+        try {
+            com.exteragram.messenger.utils.MoGramCrashGuard.logMsg("onAuthSuccess", "done, calling needFinishActivity");
+        } catch (Throwable ignore) {}
         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
     }
 
@@ -9318,6 +9634,24 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         proxyItem.setOnClickListener(v -> {
             options.dismiss();
             presentFragment(new ProxyListActivity());
+        });
+
+        ActionBarMenuSubItem botTokenItem = options.add();
+        botTokenItem.setTextAndIcon(getString(R.string.MoGramBotLogin), R.drawable.msg_bot);
+        botTokenItem.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
+        botTokenItem.setIconColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.SRC_IN);
+        botTokenItem.setOnClickListener(v -> {
+            options.dismiss();
+            showBotTokenLoginDialog();
+        });
+
+        ActionBarMenuSubItem sessionImportItem = options.add();
+        sessionImportItem.setTextAndIcon(getString(R.string.MoGramSessionLogin), R.drawable.msg_filled_reply_files);
+        sessionImportItem.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem));
+        sessionImportItem.setIconColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.SRC_IN);
+        sessionImportItem.setOnClickListener(v -> {
+            options.dismiss();
+            showSessionImportDialog();
         });
 
         ActionBarMenuSubItem qrItem = options.add();

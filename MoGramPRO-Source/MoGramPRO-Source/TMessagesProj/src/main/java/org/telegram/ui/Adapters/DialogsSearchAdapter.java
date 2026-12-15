@@ -286,6 +286,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean filter(Object obj) {
+        if (com.exteragram.messenger.utils.MoGramChatsPrivacy.isSearchFilteringActive(currentAccount)) {
+            if (obj instanceof TLRPC.User && com.exteragram.messenger.utils.MoGramChatsPrivacy.isHidden(currentAccount, ((TLRPC.User) obj).id)) {
+                return false;
+            }
+            if (obj instanceof TLRPC.Chat && com.exteragram.messenger.utils.MoGramChatsPrivacy.isHidden(currentAccount, -((TLRPC.Chat) obj).id)) {
+                return false;
+            }
+        }
         if (searchesGlobalChannels()) {
             return obj instanceof TLRPC.Chat && ChatObject.isChannelAndNotMegaGroup((TLRPC.Chat) obj);
         }

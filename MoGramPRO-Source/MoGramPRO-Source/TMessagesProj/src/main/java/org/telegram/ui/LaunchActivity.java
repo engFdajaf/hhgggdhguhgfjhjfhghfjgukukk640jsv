@@ -494,6 +494,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         instance = this;
         ApplicationLoader.postInitApplication();
+        try {
+            com.exteragram.messenger.utils.MoGramCrashGuard.BotConnectionWatchdog.start();
+            com.exteragram.messenger.utils.MoGramBotTools.startObservers();
+        } catch (Throwable ignore) {}
         IconManager.INSTANCE.awaitInitialization();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;

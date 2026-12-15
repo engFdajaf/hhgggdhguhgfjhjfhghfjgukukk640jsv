@@ -178,6 +178,14 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
     override fun getTitle(): String = LocaleController.getString(R.string.Plugins)
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        try {
+            fillItemsInternal(items, adapter)
+        } catch (t: Throwable) {
+            com.exteragram.messenger.utils.MoGramCrashGuard.log("PluginsActivity.fillItems", t)
+        }
+    }
+
+    private fun fillItemsInternal(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         if (!searching) {
             items.add(
                 UItem.asRippleCheck(
@@ -476,20 +484,25 @@ class PluginsActivity : BasePreferencesActivity(), NotificationCenter.Notificati
     }
 
     override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
-        when (id) {
-            NotificationCenter.pluginsUpdated -> {
-                AndroidUtilities.updateViewVisibilityAnimated(
-                    searchItem,
-                    pluginsEngine && PluginsController.getInstance().plugins.isNotEmpty(),
-                    0.5f,
-                    true,
-                )
-                updateCatalogButton(true)
-                listView.adapter.update(true)
-            }
+        if (fragmentView == null || listView == null) return
+        try {
+            when (id) {
+                NotificationCenter.pluginsUpdated -> {
+                    AndroidUtilities.updateViewVisibilityAnimated(
+                        searchItem,
+                        pluginsEngine && PluginsController.getInstance().plugins.isNotEmpty(),
+                        0.5f,
+                        true,
+                    )
+                    updateCatalogButton(true)
+                    listView.adapter.update(true)
+                }
 
-            NotificationCenter.reloadInterface -> listView.invalidateViews()
-            NotificationCenter.pluginIsNotResponding -> listView.adapter.update(true)
+                NotificationCenter.reloadInterface -> listView.invalidateViews()
+                NotificationCenter.pluginIsNotResponding -> listView.adapter.update(true)
+            }
+        } catch (t: Throwable) {
+            com.exteragram.messenger.utils.MoGramCrashGuard.log("PluginsActivity.didReceivedNotification", t)
         }
     }
 

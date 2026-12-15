@@ -25,6 +25,8 @@ gradle.ext.configuredBuildPython = configuredBuildPython
 
 include ':TMessagesProj'
 include ':baselineprofile'
+include ':exteradb'
+project(':exteradb').projectDir = file('TMessagesProj_Modules/exteradb')
 def jlatexmathDir = file('TMessagesProj/lib/jlatexmath/jlatexmath')
 if (!jlatexmathDir.exists()) {
     throw new GradleException(

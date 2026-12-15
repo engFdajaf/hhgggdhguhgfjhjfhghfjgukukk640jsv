@@ -56,7 +56,10 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         SESSION_EXPORT,
         DEVELOPER_API,
         GHOST_MODE,
-        MESSAGE_HISTORY;
+        MESSAGE_HISTORY,
+        CHATS_PRIVACY,
+        BOT_TOOLS,
+        AUTO_POST;
 
         val id: Int = ordinal + 1
     }
@@ -75,12 +78,18 @@ class MainPreferencesActivity : BasePreferencesActivity() {
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
+        items.add(uButton(PreferenceItem.AUTO_POST, getString(R.string.MoGramAutoPostTitle), R.drawable.msg_repeat, subtext = getString(R.string.MoGramAutoPostEntryInfo), linkAlias = "moGramAutoPost"))
+        val currentIsBot = UserConfig.getInstance(currentAccount).getCurrentUser()?.bot == true
+        if (currentIsBot) {
+            items.add(uButton(PreferenceItem.BOT_TOOLS, getString(R.string.MoGramBotToolsTitle), R.drawable.msg_bot, subtext = getString(R.string.MoGramBotToolsIntro), linkAlias = "moGramBotTools"))
+        }
 
         items.add(UItem.asHeader(getString(R.string.Categories)))
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
         items.add(uButton(PreferenceItem.GHOST_MODE, getString(R.string.MoGramGhostModeTitle), R.drawable.msg_block, subtext = getString(R.string.MoGramGhostModeEntryInfo), linkAlias = "moGramGhostMode"))
+        items.add(uButton(PreferenceItem.CHATS_PRIVACY, getString(R.string.MoGramChatsPrivacyTitle), R.drawable.msg_secret, subtext = getString(R.string.MoGramChatsPrivacyEntryInfo), linkAlias = "moGramChatsPrivacy"))
         items.add(uButton(PreferenceItem.MESSAGE_HISTORY, getString(R.string.MoGramHistoryTitle), R.drawable.msg_fave, linkAlias = "moGramMessageHistory"))
         items.addIf(PluginsController.isPluginEngineSupported(), uButton(PreferenceItem.PLUGINS_CATEGORY, getString(R.string.Plugins), R.drawable.msg_plugins, linkAlias = "plugins"))
         items.add(uButton(PreferenceItem.OTHER_CATEGORY, getString(R.string.LocalOther), R.drawable.msg_fave, linkAlias = "other"))
@@ -106,6 +115,9 @@ class MainPreferencesActivity : BasePreferencesActivity() {
             PreferenceItem.SESSION_EXPORT -> showSessionExportFormats()
             PreferenceItem.DEVELOPER_API -> presentFragment(DeveloperApiActivity())
             PreferenceItem.GHOST_MODE -> presentFragment(MoGramGhostModePreferencesActivity())
+            PreferenceItem.CHATS_PRIVACY -> presentFragment(com.exteragram.messenger.preferences.chats.MoGramChatsPrivacyPreferencesActivity())
+            PreferenceItem.BOT_TOOLS -> presentFragment(com.exteragram.messenger.preferences.chats.MoGramBotPreferencesActivity())
+            PreferenceItem.AUTO_POST -> presentFragment(AutoPostActivity())
             PreferenceItem.MESSAGE_HISTORY -> presentFragment(MoGramMessageHistoryPreferencesActivity())
         }
     }

@@ -236,6 +236,15 @@ public class ConnectionsManager extends BaseController {
         }
         String configPath = config.toString();
         boolean enablePushConnection = isPushConnectionEnabled();
+        // MoGram PRO: bot accounts must NEVER lose the background connection —
+        // without the persistent push connection tgnet suspends all sockets ~10s
+        // after the app is paused and the bot stops receiving messages until resumed.
+        try {
+            TLRPC.User _keepAliveUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+            if (_keepAliveUser != null && _keepAliveUser.bot) {
+                enablePushConnection = true;
+            }
+        } catch (Throwable ignore) {}
         try {
             systemLangCode = LocaleController.getSystemLocaleStringIso639().toLowerCase();
             langCode = LocaleController.getLocaleStringIso639().toLowerCase();
@@ -737,6 +746,15 @@ public class ConnectionsManager extends BaseController {
         native_applyDatacenterAddress(currentAccount, datacenterId, ipAddress, port);
     }
 
+    // MoGram PRO: install an imported session auth key onto a datacenter (session-file login)
+    public void setDatacenterAuthKey(int datacenterId, byte[] key) {
+        native_setDatacenterAuthKey(currentAccount, datacenterId, key);
+    }
+
+    public void moveToDatacenter(int datacenterId) {
+        native_moveDatacenter(currentAccount, datacenterId);
+    }
+
     public int getConnectionState() {
         if (connectionState == ConnectionStateConnected && isUpdating) {
             return ConnectionStateUpdating;
@@ -1123,6 +1141,7 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setIpStrategy(int currentAccount, byte value);
     public static native void native_updateDcSettings(int currentAccount);
     public static native void native_moveDatacenter(int currentAccount, int datacenterId);
+    public static native void native_setDatacenterAuthKey(int currentAccount, int datacenterId, byte[] key);
     public static native void native_setNetworkAvailable(int currentAccount, boolean value, int networkType, boolean slow);
     public static native void native_resumeNetwork(int currentAccount, boolean partial);
     public static native long native_getCurrentTimeMillis(int currentAccount);

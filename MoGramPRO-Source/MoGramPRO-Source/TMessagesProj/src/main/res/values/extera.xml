@@ -2,19 +2,19 @@
 
 <!--
 
- This is the source code of exteraGram for Android.
+ This is the source code of MoGram for Android.
 
  We do not and cannot prevent the use of our code,
  but be respectful and credit the original author.
 
- Copyright @exteraGram, 2022-2026
+ Copyright @MoGram, 2022-2026
 
 -->
 
 <resources>
-    <string name="exteraAppName" translatable="false">MoGram Lite</string>
+    <string name="exteraAppName" translatable="false">MoGram PRO</string>
     <string name="Preferences">تفضيلات MoGram Lite</string>
-    <string name="BasedOnExteraGram">Based on exteraGram</string>
+    <string name="BasedOnExteraGram">Based on MoGram</string>
 
     <!-- Main Menu -->
     <string name="Links">Links</string>
@@ -116,10 +116,10 @@
     <string name="SgramBulkCleanupFinalBody">أنت تؤكد تنظيف %1$d حسابات محددة. ستؤثر الإجراءات على هذه الحسابات فقط، وتُستثنى الرسائل المحفوظة ولا يُسحب سجل الأطراف الأخرى. هل تريد المتابعة؟</string>
     <string name="SgramBulkCleanupWorking">جارٍ تنظيف الحسابات المحددة…</string>
     <string name="SgramBulkCleanupResult">ناجحة: %1$d؛ إخفاقات مؤكدة: %2$d؛ إزالات غير مؤكدة: %3$d</string>
-    <string name="Developer">**%1$s** is a member of the **exteraGram** development team.</string>
-    <string name="DeveloperCompact">Member of the **exteraGram** development team.</string>
-    <string name="Supporter">**%1$s** supported the development of **exteraGram** and received an unique badge.</string>
-    <string name="OfficialChannel">**%1$s** is the official resource of **exteraGram**.</string>
+    <string name="Developer">**%1$s** is a member of the **MoGram** development team.</string>
+    <string name="DeveloperCompact">Member of the **MoGram** development team.</string>
+    <string name="Supporter">**%1$s** supported the development of **MoGram** and received an unique badge.</string>
+    <string name="OfficialChannel">**%1$s** is the official resource of **MoGram**.</string>
     <string name="NoSuchSetting">It seems that such a setting does not exist.</string>
     <string name="SettingLinkToSavedMessages">Setting link sent to **Saved Messages**.</string>
     <string name="SettingLinkToUser">Setting link sent to **%1$s**.</string>
@@ -140,7 +140,7 @@
     <string name="WeatherPill">Weather</string>
     <string name="WeatherSettingsInfo">Choose how to determine the location for the weather display in search.</string>
     <string name="WeatherLocation">Location Detection</string>
-    <string name="WeatherLocationPermissionNo">exteraGram needs access to your location to display the current weather.</string>
+    <string name="WeatherLocationPermissionNo">MoGram needs access to your location to display the current weather.</string>
     <string name="WeatherLocationPermissionGrant">Grant Permission</string>
     <string name="WeatherLocationServicesEnable">Enable Location</string>
     <string name="WeatherPillTopInfo">Weather widget settings for Pill Stack.</string>
@@ -819,7 +819,7 @@
     <string name="PauseOnMinimizeVideo">Video</string>
     <string name="PauseOnMinimizeVoice">Voice</string>
     <string name="PauseOnMinimizeRound">Round</string>
-    <string name="PauseOnMinimizeInfo">Pauses media playback when the device is locked or exteraGram is minimized.</string>
+    <string name="PauseOnMinimizeInfo">Pauses media playback when the device is locked or MoGram is minimized.</string>
     <string name="SwipeToPip">Swipe to PiP</string>
     <string name="UnmuteWithVolumeButtons">Unmute Videos with Volume Buttons</string>
     <string name="UnmuteWithVolumeButtonsInfo">Pressing a volume button will unmute the video instead of changing the system volume.</string>
@@ -943,8 +943,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Delete Account</string>
     <string name="ResetSettings">Reset Settings</string>
-    <string name="ResetPreferences">**exteraGram** preferences have been reset.</string>
-    <string name="ResetPreferencesInfo">Are you sure you want to reset **all** exteraGram preferences to their defaults?</string>
+    <string name="ResetPreferences">**MoGram** preferences have been reset.</string>
+    <string name="ResetPreferencesInfo">Are you sure you want to reset **all** MoGram preferences to their defaults?</string>
 
     <!-- Donates -->
     <string name="SupportDevelopment">Support Development</string>
@@ -952,7 +952,7 @@
     <string name="MakeDonation">Make a Donation</string>
     <string name="DonateApp">Card, SBP or Crypto</string>
     <string name="DonateAppInfo">Pay %1$s by card, SBP or crypto.</string>
-    <string name="SupportBannerTitle">Support exteraGram</string>
+    <string name="SupportBannerTitle">Support MoGram</string>
     <string name="SupportBannerInfo">Get a numbered badge and a few more perks.</string>
     <string name="SupportBannerButton">Support</string>
     <string name="SupportBannerBadge">Your badge is %1$s.</string>
@@ -969,11 +969,11 @@
     <string name="SupporterBadgeReset">Reset to Default</string>
     <string name="SupporterBadgeName">Arrow Badge %1$s</string>
     <string name="SupporterBadgeNameCustom">Badge %1$s</string>
-    <string name="SupporterOtherTitle">**%1$s** supports exteraGram</string>
+    <string name="SupporterOtherTitle">**%1$s** supports MoGram</string>
     <string name="SupporterOtherSubtitle">Supporters get these perks:</string>
     <string name="SupporterHowToGet">How to Get</string>
     <string name="SupporterPerkBadge">Numbered Badge</string>
-    <string name="SupporterPerkBadgeInfo">A badge with your number next to your name, visible to everyone on exteraGram.</string>
+    <string name="SupporterPerkBadgeInfo">A badge with your number next to your name, visible to everyone on MoGram.</string>
     <string name="SupporterPerkNowPlaying">Now Playing</string>
     <string name="SupporterPerkNowPlayingInfo">Show the track you\'re playing on Last.fm or stats.fm in your profile.</string>
     <string name="SupporterPerkRegDate">Registration Dates</string>
@@ -1004,11 +1004,11 @@
     <string name="BoostyPeopleCount_few">%1$d people</string>
     <string name="BoostyPeopleCount_many">%1$d people</string>
     <string name="BoostyPeopleCount_other">%1$d people</string>
-    <string name="BoostyInfo">Actively support the **exteraGram** on **Boosty**.</string>
+    <string name="BoostyInfo">Actively support the **MoGram** on **Boosty**.</string>
     <string name="BoostyInfo2">Thank you for your support!</string>
 
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Plugin installation is available only in the **Full** version of the **exteraGram**.</string>
+    <string name="PluginsNotSupported">Plugin installation is available only in the **Full** version of the **MoGram**.</string>
     <string name="Plugins">Plugins</string>
     <string name="PluginsEngine">Plugins Engine</string>
     <string name="EnablePluginsEngine">Enable Plugins Engine</string>
@@ -1030,7 +1030,7 @@
     <string name="PluginCatalogGitRepository">Git Repository</string>
     <string name="PluginCatalogGitLinkHint">github.com/user/repo</string>
     <string name="PluginCatalogGitLoadFailed">Couldn\'t load the repository. Check the link and try again.</string>
-    <string name="PluginCatalogGitUnsupported">This repository needs a newer version of exteraGram.</string>
+    <string name="PluginCatalogGitUnsupported">This repository needs a newer version of MoGram.</string>
     <string name="PluginCatalogOpenRepository">Open Repository</string>
     <string name="PluginCatalogRepositoryAdded">**%1$s** added to repositories.</string>
     <string name="PluginCatalogRepositoryRemoved">**%1$s** removed from repositories.</string>
@@ -1280,7 +1280,7 @@
 
     <!-- AdBlock -->
     <string name="PageBlocked">Page blocked</string>
-    <string name="PageBlockedDescription">exteraGram has prevented the following page from loading:\n**%1$s**</string>
+    <string name="PageBlockedDescription">MoGram has prevented the following page from loading:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Go back</string>
     <string name="BlockAds">Block Ads</string>
     <string name="BlockedRequests_one">%1$d blocked</string>
@@ -1391,7 +1391,7 @@
     <string name="EmojiSavedHint">Emoji saved to gallery.</string>
     <string name="GifGallerySavedHint">GIF saved to gallery.</string>
     <string name="MutualContactInfo">This contact is mutual.</string>
-    <string name="LocalPremiumEmojiHint">You do not have a **Telegram Premium** subscription, so only **exteraGram** users will be able to see this emoji.</string>
+    <string name="LocalPremiumEmojiHint">You do not have a **Telegram Premium** subscription, so only **MoGram** users will be able to see this emoji.</string>
 
     <!-- Main Tabs -->
     <string name="HideContactsTab">Hide Contacts Tab</string>
@@ -1626,4 +1626,170 @@
     <string name="MessageExportStickerToSavedMessages">Sticker sent to **Saved Messages**.</string>
     <string name="MessageExportStickerToUser">Sticker sent to **%1$s**.</string>
     <string name="MessageExportStickerToChats">Sticker sent to **%1$s**.</string>
+    <string name="MoGramChatsPrivacyTitle">Hidden &amp; Locked Chats</string>
+    <string name="MoGramChatsPrivacyEntryInfo">Hide chats with PIN / fingerprint, and lock any chat</string>
+    <string name="MoGramChatsPrivacyHeader">Protection</string>
+    <string name="MoGramChatsPrivacySetPin">Set PIN code</string>
+    <string name="MoGramChatsPrivacyPinHint">Enter PIN</string>
+    <string name="MoGramChatsPrivacyPinSet">PIN is set</string>
+    <string name="MoGramChatsPrivacyPinNotSet">Not set</string>
+    <string name="MoGramChatsPrivacyConfirmPin">Confirm PIN</string>
+    <string name="MoGramChatsPrivacyPinTooShort">PIN must be at least 4 digits</string>
+    <string name="MoGramChatsPrivacyPinMismatch">PINs do not match</string>
+    <string name="MoGramChatsPrivacyPinSetToast">PIN has been set</string>
+    <string name="MoGramChatsPrivacyWrongPin">Wrong PIN</string>
+    <string name="MoGramChatsPrivacyPin">Enter PIN</string>
+    <string name="MoGramChatsPrivacyUnlock">Unlock</string>
+    <string name="MoGramChatsPrivacyBiometric">Fingerprint unlock</string>
+    <string name="MoGramChatsPrivacyBiometricTitle">MoGram PRO</string>
+    <string name="MoGramChatsPrivacyBiometricSubtitle">Confirm your identity to continue</string>
+    <string name="MoGramChatsPrivacyNeedPinFirst">Set a PIN code first</string>
+    <string name="MoGramChatsPrivacySetupNotice">To lock or hide chats you need to set a PIN code (or enable fingerprint) first.</string>
+    <string name="MoGramChatsPrivacySecretEntryInfo">To reveal hidden chats: long-press the compose (pencil) button in the chats list. Long-press again to hide them.</string>
+    <string name="MoGramHideChat">Hide chat</string>
+    <string name="MoGramLockChat">Lock / unlock chat</string>
+    <string name="MoGramChatHiddenToast">Chat hidden. Long-press the pencil button to access it</string>
+    <string name="MoGramChatUnhiddenToast">Chat is visible again</string>
+    <string name="MoGramChatLockedToast">Chat locked</string>
+    <string name="MoGramChatUnlockedToast">Chat unlocked</string>
+    <string name="MoGramChatLockedTitle">Chat locked</string>
+    <string name="MoGramChatLockedDesc">This chat is protected. Unlock to view its content.</string>
+    <string name="MoGramHiddenChatsNone">You have no hidden chats. Long-press a chat and choose "Hide chat".</string>
+    <string name="MoGramHiddenChatsRevealed">Hidden chats are now visible</string>
+    <string name="MoGramHiddenChatsHiddenAgain">Hidden chats are hidden again</string>
+    <string name="MoGramHideLockedNotificationContent">Hide notification content for locked chats</string>
+    <string name="MoGramUnhideAllChats">Show all hidden chats</string>
+    <string name="MoGramUnlockAllChats">Remove locks from all chats</string>
+    <string name="MoGramHiddenCount">Hidden chats</string>
+    <string name="MoGramLockedCount">Locked chats</string>
+    <string name="MoGramHideStoryViews">Hide story views (Ghost Story)</string>
+    <string name="MoGramHideStoryViewsInfo">Stories you watch will not appear as viewed to their owners. Live stream viewer lists are managed by the server and cannot be hidden by any client.</string>
+    <string name="MoGramBotToolsTitle">Bot Tools</string>
+    <string name="MoGramBotToolsIntro">Freeze, kill, purge and edit your bot account</string>
+    <string name="MoGramBotToolsIdentity">Identity</string>
+    <string name="MoGramBotToolsKilling">Kill Bot (auto reply)</string>
+    <string name="MoGramBotToolsMembers">Members</string>
+    <string name="MoGramBotToolsInfo">These tools are available only for bot accounts.</string>
+    <string name="MoGramBotFreeze">Freeze bot</string>
+    <string name="MoGramBotFreezeConfirm">The bot name will change to &quot;Telegram&quot; and its description to &quot;اشعارات الخدمة&quot;. Your original name will be remembered.</string>
+    <string name="MoGramBotUnfreezeConfirm">Restore the original bot name and description?</string>
+    <string name="MoGramBotUnfreeze">Unfreeze</string>
+    <string name="MoGramBotEditName">Edit bot name</string>
+    <string name="MoGramBotEditAbout">Edit description / about</string>
+    <string name="MoGramBotKillBot">Kill bot (auto reply to everyone)</string>
+    <string name="MoGramBotKillReply">Auto reply text</string>
+    <string name="MoGramBotPurgeMembers">Purge members (keep admins)</string>
+    <string name="MoGramBotPurgePick">Choose a chat</string>
+    <string name="MoGramBotPurgeConfirm">This will remove ALL regular members from this chat (admins and the owner are kept). This cannot be undone. Continue?</string>
+    <string name="MoGramBotPurgeDone">Members purged</string>
+    <string name="MoGramBotPurgeFailed">Purge failed</string>
+    <string name="MoGramBotNoAdminChats">No channels/groups where you are admin</string>
+    <string name="MoGramBotLogin">Bot login</string>
+    <string name="MoGramBotLoginInfo">Enter the bot token to log in with this bot as a full account.</string>
+    <string name="MoGramBotLoginBadToken">Invalid bot token</string>
+    <string name="MoGramBotLoginTimeout">The server did not respond. Check your connection and try again.</string>
+    <string name="MoGramSecurityNotificationTitle">MoGram security</string>
+    <string name="MoGramSecurityNotificationText">An untrusted session was terminated automatically: %1$s (%2$s)</string>
+    <string name="MoGramSecurityChannel">MoGram security alerts</string>
+    <string name="MoGramSecurityLogTitle">Security log</string>
+    <string name="MoGramSecurityLogHint">Every protection action is recorded here with full details: device, platform, OS, app, IP, country and time.</string>
+    <string name="MoGramSecurityLogVerify">Verify integrity</string>
+    <string name="MoGramSecurityLogExport">Export</string>
+    <string name="MoGramSecurityLogClear">Clear log</string>
+    <string name="MoGramSecurityLogClearConfirm">Delete all recorded security events? This cannot be undone.</string>
+    <string name="MoGramSecurityLogIntegrityOk">Log integrity verified — no tampering detected</string>
+    <string name="MoGramSecurityLogIntegrityBad">WARNING: log integrity check FAILED — the log was modified or corrupted</string>
+    <string name="MoGramSecurityLogEmpty">No security events recorded yet</string>
+    <string name="MoGramSecurityEndOtherSessions">Terminate all other sessions</string>
+    <string name="MoGramSecurityEndOtherConfirm">Sign out from every other device connected to this account?</string>
+    <string name="MoGramSecurityEndOtherDone">Sessions terminated</string>
+    <string name="MoGramSecAccount">account</string>
+    <string name="MoGramSecEvUnlockOk">Unlocked successfully</string>
+    <string name="MoGramSecEvUnlockFail">Unlock attempt failed</string>
+    <string name="MoGramSecEvPinSet">PIN code set</string>
+    <string name="MoGramSecEvPinChanged">PIN code changed</string>
+    <string name="MoGramSecEvChatHidden">Chat hidden</string>
+    <string name="MoGramSecEvChatUnhidden">Chat unhidden</string>
+    <string name="MoGramSecEvChatLocked">Chat locked</string>
+    <string name="MoGramSecEvChatUnlocked">Chat unlocked</string>
+    <string name="MoGramSecEvRevealed">Hidden chats revealed</string>
+    <string name="MoGramSecEvConcealed">Hidden chats concealed</string>
+    <string name="MoGramSecEvNewSession">New session detected</string>
+    <string name="MoGramSecEvSessionKilled">Session terminated automatically</string>
+    <string name="MoGramSecEvSessionsReset">Session terminated manually</string>
+    <string name="MoGramSecEvProtectionOn">Protection mode enabled</string>
+    <string name="MoGramSecEvProtectionOff">Protection mode disabled</string>
+    <string name="MoGramSecEvLogCleared">Security log cleared</string>
+    <string name="MoGramSecEvTamper">TAMPERING DETECTED</string>
+    <string name="MoGramAutoPostTitle">Auto-Posting</string>
+    <string name="MoGramAutoPostEntryInfo">Schedule messages to channels &amp; groups automatically</string>
+    <string name="MoGramAutoPostMaster">Auto-posting</string>
+    <string name="MoGramAutoPostMasterHint">Master switch for all scheduled tasks. Tasks run while the app is running.</string>
+    <string name="MoGramAutoPostTasks">Tasks</string>
+    <string name="MoGramAutoPostAddTask">New task</string>
+    <string name="MoGramAutoPostEditTitle">Edit task</string>
+    <string name="MoGramAutoPostEmpty">No tasks yet. Tap “New task” to create one.</string>
+    <string name="MoGramAutoPostTargets">Targets</string>
+    <string name="MoGramAutoPostTargetsHint">Links or @usernames — one per line. Also accepts numeric chat IDs.</string>
+    <string name="MoGramAutoPostMessages">Messages</string>
+    <string name="MoGramAutoPostAddText">Add text</string>
+    <string name="MoGramAutoPostAttachMedia">Attach media</string>
+    <string name="MoGramAutoPostNoMessages">No messages yet — add text or attach media.</string>
+    <string name="MoGramAutoPostAdd">Add</string>
+    <string name="MoGramAutoPostSchedule">Schedule</string>
+    <string name="MoGramAutoPostSpecificTime">Specific time</string>
+    <string name="MoGramAutoPostIntervalMode">Repeat interval</string>
+    <string name="MoGramAutoPostPickTime">Pick date &amp; time</string>
+    <string name="MoGramAutoPostNoTimes">No times set yet.</string>
+    <string name="MoGramAutoPostEvery">Every</string>
+    <string name="MoGramAutoPostMinutes">minutes</string>
+    <string name="MoGramAutoPostHours">hours</string>
+    <string name="MoGramAutoPostDays">days</string>
+    <string name="MoGramAutoPostRepeats">Number of repeats (0 = endless)</string>
+    <string name="MoGramAutoPostOptions">Options</string>
+    <string name="MoGramAutoPostEnabledTask">Task enabled</string>
+    <string name="MoGramAutoPostSilent">Send silently</string>
+    <string name="MoGramAutoPostSignature">Auto signature (optional)</string>
+    <string name="MoGramAutoPostMissed">If missed</string>
+    <string name="MoGramAutoPostMissedSend">send on next launch</string>
+    <string name="MoGramAutoPostMissedSkip">skip</string>
+    <string name="MoGramAutoPostSave">Save task</string>
+    <string name="MoGramAutoPostDeleteTask">Delete task</string>
+    <string name="MoGramAutoPostDeleteConfirm">Delete this task? Scheduled messages will stop.</string>
+    <string name="MoGramAutoPostNext">Next send</string>
+    <string name="MoGramAutoPostSent">Sent</string>
+    <string name="MoGramAutoPostLastSent">Last</string>
+    <string name="MoGramAutoPostLastErr">Last error</string>
+    <string name="MoGramAutoPostTargetsShort">target(s)</string>
+    <string name="MoGramAutoPostOnceAt">At</string>
+    <string name="MoGramAutoPostNoSchedule">No schedule</string>
+    <string name="MoGramAutoPostNeedTargets">Add at least one target</string>
+    <string name="MoGramAutoPostNeedMessages">Add at least one message</string>
+    <string name="MoGramAutoPostNeedSchedule">Set a time or a repeat interval</string>
+    <string name="MoGramAutoPostSaved">Task saved</string>
+    <string name="MoGramAutoPostMediaAttached">Media attached</string>
+    <string name="MoGramAutoPostMediaError">Could not attach media</string>
+
+    <string name="MoGramAutoPostHeroDesc">Schedule messages to any channel or group on your own timing</string>
+    <string name="MoGramAutoPostStatusOn">Active</string>
+    <string name="MoGramAutoPostStatusOff">Paused</string>
+    <string name="MoGramAutoPostOpenChat">💬  Compose in a chat</string>
+    <string name="MoGramAutoPostOpenChatHint">Open a private chat (like Saved Messages) and send any messages in any format — text, photos, videos, files, voice — they are captured into the task automatically.</string>
+    <string name="MoGramAutoPostInTask">Messages in this task:</string>
+    <string name="MoGramAutoPostCaptured">%d message(s) added to the task</string>
+    <string name="MoGramAutoPostManageTargets">Manage targets</string>
+    <string name="MoGramAutoPostRemoveMessage">Remove this message from the task?</string>
+    <string name="MoGramAutoPostDeleteTimeHint">Tap a time to remove it</string>
+    <string name="MoGramAutoPostRepeatEndless">endless</string>
+    <string name="MoGramSessionLogin">Login with session file</string>
+    <string name="MoGramSessionLoginInfo">Paste a Telethon / Pyrogram / GramJS session string, or pick any session file: .session, JSON, ZIP archive or Telegram Desktop tdata.</string>
+    <string name="MoGramSessionPickFile">Choose a session file / ZIP / tdata</string>
+    <string name="MoGramSessionLoginImport">Import</string>
+    <string name="MoGramSessionBadFormat">Invalid session format</string>
+    <string name="MoGramSessionDone">Logged in</string>
+    <string name="MoGramSessionRejected">The session key was rejected by Telegram (revoked or expired).</string>
+    <string name="MoGramSessionNoSlot">No free account slot. Remove an account and try again.</string>
+    <string name="MoGramSessionFailed">Could not log in with this session.</string>
+    <string name="MoGramSessionPassword">tdata password</string>
+    <string name="MoGramSessionPasswordInfo">This tdata is protected with a local passcode. Enter it to import the session.</string>
 </resources>

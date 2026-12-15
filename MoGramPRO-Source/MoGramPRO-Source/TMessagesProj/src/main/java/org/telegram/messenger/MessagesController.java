@@ -5060,7 +5060,13 @@ public class MessagesController extends BaseController implements NotificationCe
         if (keelAliveChanged) {
             ApplicationLoader.startPushService();
             ConnectionsManager connectionsManager = getConnectionsManager();
-            connectionsManager.setPushConnectionEnabled(connectionsManager.isPushConnectionEnabled());
+            // MoGram PRO: never let the background connection drop for bot accounts
+            boolean mogramBotKeepAlive = false;
+            try {
+                TLRPC.User mogramUser = getUserConfig().getCurrentUser();
+                mogramBotKeepAlive = mogramUser != null && mogramUser.bot;
+            } catch (Throwable ignore) {}
+            connectionsManager.setPushConnectionEnabled(connectionsManager.isPushConnectionEnabled() || mogramBotKeepAlive);
         }
         if (storiesChanged) {
             AndroidUtilities.runOnUIThread(() -> {
