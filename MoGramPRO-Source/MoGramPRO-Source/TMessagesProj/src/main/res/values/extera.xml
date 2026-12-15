@@ -1699,6 +1699,12 @@
     <string name="MoGramBotUnfreeze">Unfreeze</string>
     <string name="MoGramBotEditName">Edit bot name</string>
     <string name="MoGramBotEditAbout">Edit description / about</string>
+    <string name="MoGramBotEditDesc">Edit chat description (shown at chat start)</string>
+    <string name="MoGramBotSaved">Bot info saved</string>
+    <string name="MoGramBotSaveFailed">Failed to save bot info</string>
+    <string name="MoGramBotLoadingValue">Loading…</string>
+    <string name="MoGramBotEmptyValue">—</string>
+    <string name="MoGramBotIdentityInfo">Name, about (bio) and description are saved via the official bot API and apply to the bot identity everywhere.</string>
     <string name="MoGramBotKillBot">Kill bot (auto reply to everyone)</string>
     <string name="MoGramBotKillReply">Auto reply text</string>
     <string name="MoGramBotPurgeMembers">Purge members (keep admins)</string>

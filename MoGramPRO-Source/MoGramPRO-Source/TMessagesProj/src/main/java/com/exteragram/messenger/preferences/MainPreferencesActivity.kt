@@ -85,13 +85,17 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
-        items.add(uButton(PreferenceItem.GHOST_MODE, getString(R.string.MoGramGhostModeTitle), R.drawable.msg_block, subtext = getString(R.string.MoGramGhostModeEntryInfo), linkAlias = "moGramGhostMode"))
-        items.add(uButton(PreferenceItem.CHATS_PRIVACY, getString(R.string.MoGramChatsPrivacyTitle), R.drawable.msg_secret, subtext = getString(R.string.MoGramChatsPrivacyEntryInfo), linkAlias = "moGramChatsPrivacy"))
+        if (!currentIsBot) {
+            items.add(uButton(PreferenceItem.GHOST_MODE, getString(R.string.MoGramGhostModeTitle), R.drawable.msg_block, subtext = getString(R.string.MoGramGhostModeEntryInfo), linkAlias = "moGramGhostMode"))
+            items.add(uButton(PreferenceItem.CHATS_PRIVACY, getString(R.string.MoGramChatsPrivacyTitle), R.drawable.msg_secret, subtext = getString(R.string.MoGramChatsPrivacyEntryInfo), linkAlias = "moGramChatsPrivacy"))
+        }
         items.add(uButton(PreferenceItem.MESSAGE_HISTORY, getString(R.string.MoGramHistoryTitle), R.drawable.msg_fave, linkAlias = "moGramMessageHistory"))
         items.addIf(PluginsController.isPluginEngineSupported(), uButton(PreferenceItem.PLUGINS_CATEGORY, getString(R.string.Plugins), R.drawable.msg_plugins, linkAlias = "plugins"))
         items.add(uButton(PreferenceItem.OTHER_CATEGORY, getString(R.string.LocalOther), R.drawable.msg_fave, linkAlias = "other"))
         items.add(uButton(PreferenceItem.PROTECTION_MODE, getString(R.string.ProtectionMode), R.drawable.msg_block, linkAlias = "protectionMode"))
-        items.add(uButton(PreferenceItem.ACCOUNT_CLEANUP, getString(R.string.AccountCleanup), R.drawable.msg_clearcache, linkAlias = "accountCleanup"))
+        if (!currentIsBot) {
+            items.add(uButton(PreferenceItem.ACCOUNT_CLEANUP, getString(R.string.AccountCleanup), R.drawable.msg_clearcache, linkAlias = "accountCleanup"))
+        }
         items.add(uButton(PreferenceItem.BULK_EDIT, getString(R.string.BulkEdit), R.drawable.msg_edit, linkAlias = "bulkEdit"))
         items.add(uButton(PreferenceItem.SESSION_EXPORT, getString(R.string.SgramSessionExport), R.drawable.msg_download, linkAlias = "sessionExport"))
         items.add(uButton(PreferenceItem.DEVELOPER_API, getString(R.string.SgramDeveloperApi), R.drawable.msg_plugins, linkAlias = "developerApi"))

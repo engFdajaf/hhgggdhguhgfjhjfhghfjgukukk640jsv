@@ -26,20 +26,51 @@ class MoGramBotPreferencesActivity : BasePreferencesActivity() {
         FREEZE_BOT,
         EDIT_NAME,
         EDIT_ABOUT,
+        EDIT_DESC,
         KILL_BOT,
         KILL_REPLY,
         PURGE_MEMBERS
     }
 
+    private var currentAbout: String? = null
+    private var currentDesc: String? = null
+    private var infoLoaded = false
+
     private val account: Int get() = UserConfig.selectedAccount
 
     override fun getTitle(): String = getString(R.string.MoGramBotToolsTitle)
 
+    override fun onFragmentCreate(): Boolean {
+        loadInfo()
+        return super.onFragmentCreate()
+    }
+
+    private fun loadInfo() {
+        MoGramBotTools.loadBotInfo(account) { about, description ->
+            currentAbout = about ?: ""
+            currentDesc = description ?: ""
+            infoLoaded = true
+            if (fragmentView != null) listView.adapter?.update(true)
+        }
+    }
+
+    private fun displayValue(v: String?): String {
+        if (!infoLoaded) return getString(R.string.MoGramBotLoadingValue)
+        if (v.isNullOrEmpty()) return getString(R.string.MoGramBotEmptyValue)
+        val line = v.lines().firstOrNull() ?: ""
+        return if (line.length > 24) line.substring(0, 24) + "…" else line
+    }
+
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader(getString(R.string.MoGramBotToolsIdentity)))
         items.add(uButton(Setting.FREEZE_BOT, getString(R.string.MoGramBotFreeze)))
-        items.add(uButton(Setting.EDIT_NAME, getString(R.string.MoGramBotEditName)))
-        items.add(uButton(Setting.EDIT_ABOUT, getString(R.string.MoGramBotEditAbout)))
+        items.add(uButton(Setting.EDIT_NAME, getString(R.string.MoGramBotEditName),
+            value = displayValue(UserConfig.getInstance(account).getCurrentUser()?.first_name)))
+        items.add(uButton(Setting.EDIT_ABOUT, getString(R.string.MoGramBotEditAbout),
+            value = displayValue(currentAbout)))
+        items.add(uButton(Setting.EDIT_DESC, getString(R.string.MoGramBotEditDesc),
+            value = displayValue(currentDesc)))
+        items.add(UItem.asShadow(getString(R.string.MoGramBotIdentityInfo)))
         items.add(UItem.asHeader(getString(R.string.MoGramBotToolsKilling)))
         items.add(uCheck(Setting.KILL_BOT, getString(R.string.MoGramBotKillBot), MoGramBotTools.isKillBotEnabled(account)))
         items.add(uButton(Setting.KILL_REPLY, getString(R.string.MoGramBotKillReply), value = MoGramBotTools.getKillBotReply(account)))
@@ -73,12 +104,17 @@ class MoGramBotPreferencesActivity : BasePreferencesActivity() {
             }
             Setting.EDIT_NAME -> {
                 showTextInput(getString(R.string.MoGramBotEditName), UserConfig.getInstance(account).getCurrentUser()?.first_name ?: "") { text ->
-                    MoGramBotTools.editBotName(account, text)
+                    saveInfo(text, null, null)
                 }
             }
             Setting.EDIT_ABOUT -> {
-                showTextInput(getString(R.string.MoGramBotEditAbout), "") { text ->
-                    MoGramBotTools.editBotAbout(account, text)
+                showTextInput(getString(R.string.MoGramBotEditAbout), currentAbout ?: "") { text ->
+                    saveInfo(null, text, null)
+                }
+            }
+            Setting.EDIT_DESC -> {
+                showTextInput(getString(R.string.MoGramBotEditDesc), currentDesc ?: "") { text ->
+                    saveInfo(null, null, text)
                 }
             }
             Setting.KILL_BOT -> {
@@ -92,6 +128,23 @@ class MoGramBotPreferencesActivity : BasePreferencesActivity() {
                 }
             }
             Setting.PURGE_MEMBERS -> showPurgeDialog()
+        }
+    }
+
+    private fun saveInfo(name: String?, about: String?, description: String?) {
+        MoGramBotTools.setBotInfo(account, name, about, description) { success, error ->
+            if (success) {
+                if (name != null) {
+                    // first_name updated locally by MoGramBotTools
+                }
+                if (about != null) currentAbout = about
+                if (description != null) currentDesc = description
+                if (fragmentView != null) listView.adapter?.update(true)
+                com.exteragram.messenger.utils.MoGramChatsPrivacy.showBulletin(this, getString(R.string.MoGramBotSaved))
+            } else {
+                com.exteragram.messenger.utils.MoGramChatsPrivacy.showBulletin(
+                    this, getString(R.string.MoGramBotSaveFailed) + (error?.let { ": " + it } ?: ""))
+            }
         }
     }
 

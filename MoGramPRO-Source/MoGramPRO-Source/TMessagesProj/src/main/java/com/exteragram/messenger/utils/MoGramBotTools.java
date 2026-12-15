@@ -65,47 +65,109 @@ public final class MoGramBotTools {
         TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
         if (user == null) return;
         prefs(account).edit().putString(KEY_FROZEN_NAME, user.first_name == null ? "" : user.first_name).apply();
-        updateProfile(account, FREEZE_NAME, FREEZE_ABOUT);
+        setBotInfo(account, FREEZE_NAME, FREEZE_ABOUT, null, null);
     }
 
     public static void unfreezeBot(int account) {
         String original = prefs(account).getString(KEY_FROZEN_NAME, null);
         prefs(account).edit().remove(KEY_FROZEN_NAME).apply();
         if (original != null) {
-            updateProfile(account, original.isEmpty() ? "Bot" : original, null);
+            setBotInfo(account, original.isEmpty() ? "Bot" : original, null, null, null);
         }
     }
 
     /** Edit only the first name of the bot account. */
     public static void editBotName(int account, String firstName) {
-        updateProfile(account, firstName, null);
+        setBotInfo(account, firstName, null, null, null);
     }
 
-    /** Edit only the about/description of the bot account. */
+    /** Edit only the about/bio of the bot account. */
     public static void editBotAbout(int account, String about) {
-        updateProfile(account, null, about);
+        setBotInfo(account, null, about, null, null);
     }
 
-    private static void updateProfile(int account, String firstName, String about) {
-        TL_account.updateProfile req = new TL_account.updateProfile();
-        if (firstName != null) {
-            req.flags |= 1;
-            req.first_name = firstName;
+    /** Edit only the chat-start description of the bot account. */
+    public static void editBotDescription(int account, String description) {
+        setBotInfo(account, null, null, description, null);
+    }
+
+    public interface BotInfoCallback {
+        void onResult(boolean success, String error);
+    }
+
+    /**
+     * Bots cannot use account.updateProfile; bots.setBotInfo is the only valid
+     * way for a bot session to change its own name, about and chat description.
+     */
+    public static void setBotInfo(int account, String name, String about, String description, BotInfoCallback callback) {
+        org.telegram.tgnet.tl.TL_bots.setBotInfo req = new org.telegram.tgnet.tl.TL_bots.setBotInfo();
+        int flags = 0;
+        if (name != null) {
+            flags |= 8;
+            req.name = name;
         }
         if (about != null) {
-            req.flags |= 4;
+            flags |= 1;
             req.about = about;
         }
+        if (description != null) {
+            flags |= 2;
+            req.description = description;
+        }
+        req.flags = flags;
+        req.lang_code = "";
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.User) {
-                TLRPC.User updated = (TLRPC.User) response;
-                AndroidUtilities.runOnUIThread(() -> {
-                    MessagesController.getInstance(account).putUser(updated, false);
-                    UserConfig.getInstance(account).setCurrentUser(updated);
-                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged);
-                });
+            boolean ok = response instanceof TLRPC.TL_boolTrue;
+            String err = error != null && error.text != null ? error.text : (ok ? null : "unknown error");
+            mainHandler.post(() -> {
+                if (ok && name != null) {
+                    TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+                    if (user != null) {
+                        user.first_name = name;
+                        UserConfig.getInstance(account).saveConfig(true);
+                        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                    }
+                }
+                if (callback != null) {
+                    callback.onResult(ok, err);
+                }
+            });
+        }, ConnectionsManager.RequestFlagFailOnServerErrors);
+    }
+
+    public interface BotFullInfoCallback {
+        void onResult(String about, String description);
+    }
+
+    /** Read the bot's current about (bio) and chat-start description from the server. */
+    public static void loadBotInfo(int account, BotFullInfoCallback callback) {
+        final String[] out = new String[2];
+        final java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger(2);
+        final Runnable done = () -> {
+            if (pending.decrementAndGet() <= 0) {
+                mainHandler.post(() -> callback.onResult(out[0], out[1]));
             }
-        });
+        };
+        TLRPC.TL_users_getFullUser req = new TLRPC.TL_users_getFullUser();
+        req.id = new TLRPC.TL_inputUserSelf();
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+            if (response instanceof TLRPC.TL_users_userFull) {
+                TLRPC.UserFull full = ((TLRPC.TL_users_userFull) response).full_user;
+                if (full != null) {
+                    out[0] = full.about;
+                }
+            }
+            done.run();
+        }, ConnectionsManager.RequestFlagFailOnServerErrors);
+        org.telegram.tgnet.tl.TL_bots.getBotInfo infoReq = new org.telegram.tgnet.tl.TL_bots.getBotInfo();
+        infoReq.flags = 0;
+        infoReq.lang_code = "";
+        ConnectionsManager.getInstance(account).sendRequest(infoReq, (response, error) -> {
+            if (response instanceof org.telegram.tgnet.tl.TL_bots.BotInfo) {
+                out[1] = ((org.telegram.tgnet.tl.TL_bots.BotInfo) response).description;
+            }
+            done.run();
+        }, ConnectionsManager.RequestFlagFailOnServerErrors);
     }
 
     // --- kill bot (auto-reply mode) ---

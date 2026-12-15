@@ -627,6 +627,12 @@
     <string name="MoGramBotUnfreeze">إلغاء التجميد</string>
     <string name="MoGramBotEditName">تعديل اسم البوت</string>
     <string name="MoGramBotEditAbout">تعديل الوصف / النبذة</string>
+    <string name="MoGramBotEditDesc">تعديل الوصف (يظهر في بداية المحادثة)</string>
+    <string name="MoGramBotSaved">تم حفظ بيانات البوت</string>
+    <string name="MoGramBotSaveFailed">فشل حفظ بيانات البوت</string>
+    <string name="MoGramBotLoadingValue">جارٍ التحميل…</string>
+    <string name="MoGramBotEmptyValue">—</string>
+    <string name="MoGramBotIdentityInfo">الاسم والنبذة والوصف تُحفظ عبر واجهة البوتات الرسمية وتُطبَّق على هوية البوت في كل مكان.</string>
     <string name="MoGramBotKillBot">قتل البوت (الرد على الجميع تلقائيًا)</string>
     <string name="MoGramBotKillReply">نص الرد التلقائي</string>
     <string name="MoGramBotPurgeMembers">تطهير الأعضاء (مع استثناء المشرفين)</string>
