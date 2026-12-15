@@ -14,7 +14,6 @@
 
 package com.exteragram.messenger.preferences
 
-import android.app.AlertDialog
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -31,10 +30,8 @@ import com.exteragram.messenger.utils.system.VibratorUtils
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.LocaleController.getString
-import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
-import org.telegram.tgnet.ConnectionsManager
 import org.telegram.ui.ActionBar.ActionBar
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
@@ -112,7 +109,7 @@ class MainPreferencesActivity : BasePreferencesActivity() {
             PreferenceItem.PROTECTION_MODE -> presentFragment(ProtectionModeActivity())
             PreferenceItem.ACCOUNT_CLEANUP -> presentFragment(AccountCleanupActivity())
             PreferenceItem.BULK_EDIT -> presentFragment(BulkEditActivity())
-            PreferenceItem.SESSION_EXPORT -> showSessionExportFormats()
+            PreferenceItem.SESSION_EXPORT -> presentFragment(MoGramSessionExportActivity())
             PreferenceItem.DEVELOPER_API -> presentFragment(DeveloperApiActivity())
             PreferenceItem.GHOST_MODE -> presentFragment(MoGramGhostModePreferencesActivity())
             PreferenceItem.CHATS_PRIVACY -> presentFragment(com.exteragram.messenger.preferences.chats.MoGramChatsPrivacyPreferencesActivity())
@@ -120,83 +117,6 @@ class MainPreferencesActivity : BasePreferencesActivity() {
             PreferenceItem.AUTO_POST -> presentFragment(AutoPostActivity())
             PreferenceItem.MESSAGE_HISTORY -> presentFragment(MoGramMessageHistoryPreferencesActivity())
         }
-    }
-
-    private fun showSessionExportFormats() {
-        val formats = SessionExportFormat.entries.toTypedArray()
-        AlertDialog.Builder(context)
-            .setTitle(getString(R.string.SgramSessionExportChooseFormat))
-            .setItems(formats.map { it.label }.toTypedArray()) { _, index ->
-                val format = formats[index]
-                if (!format.supported) {
-                    AlertDialog.Builder(context)
-                        .setTitle(getString(R.string.SgramSessionExportUnsupportedTitle))
-                        .setMessage(getString(format.unsupportedMessageRes))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
-                } else {
-                    confirmSessionExport(format)
-                }
-            }
-            .show()
-    }
-
-    private fun confirmSessionExport(format: SessionExportFormat) {
-        AlertDialog.Builder(context)
-            .setTitle(getString(R.string.SgramSessionExportTitle))
-            .setMessage(getString(R.string.SgramSessionExportWarning))
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(getString(R.string.SgramSessionExportConfirm)) { _, _ -> exportSession(format) }
-            .show()
-    }
-
-    private fun exportSession(format: SessionExportFormat) {
-        val activity = parentActivity ?: return
-        val account = currentAccount
-        val userConfig = UserConfig.getInstance(account)
-        val userId = userConfig.getClientUserId()
-        val isBot = userConfig.getCurrentUser()?.bot == true
-        val appContext = context.applicationContext
-        Thread({
-            var nativeData: ByteArray? = null
-            try {
-                if (userId <= 0 || ConnectionsManager.native_isTestBackend(account) != 0) {
-                    throw IllegalStateException(getString(R.string.SgramSessionExportUnavailable))
-                }
-                nativeData = ConnectionsManager.native_getSessionExportData(account)
-                    ?: throw IllegalStateException(getString(R.string.SgramSessionExportUnavailable))
-                val filename = SessionExportService.export(
-                    appContext,
-                    format,
-                    nativeData,
-                    userId,
-                    isBot,
-                    BuildVars.getExteraAppId()
-                )
-                nativeData = null // SessionExportService clears it after writing.
-                AndroidUtilities.runOnUIThread {
-                    if (!activity.isFinishing) {
-                        AlertDialog.Builder(activity)
-                            .setTitle(getString(R.string.SgramSessionExportTitle))
-                            .setMessage(getString(R.string.SgramSessionExportSaved) + "\n\n" + filename)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()
-                    }
-                }
-            } catch (error: Throwable) {
-                nativeData?.fill(0)
-                val detail = error.localizedMessage ?: getString(R.string.SgramSessionExportUnavailable)
-                AndroidUtilities.runOnUIThread {
-                    if (!activity.isFinishing) {
-                        AlertDialog.Builder(activity)
-                            .setTitle(getString(R.string.SgramSessionExportTitle))
-                            .setMessage(LocaleController.formatString(R.string.SgramSessionExportError, detail))
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()
-                    }
-                }
-            }
-        }, "mogram-session-export").start()
     }
 
     override fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean {

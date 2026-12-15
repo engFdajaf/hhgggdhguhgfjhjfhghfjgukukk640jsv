@@ -13,7 +13,7 @@
 
 <resources>
     <string name="exteraAppName" translatable="false">MoGram PRO</string>
-    <string name="Preferences">تفضيلات MoGram Lite</string>
+    <string name="Preferences">تفضيلات MoGram PRO</string>
     <string name="BasedOnExteraGram">Based on MoGram</string>
 
     <!-- Main Menu -->
@@ -27,7 +27,7 @@
     <string name="BulkEdit">تعديـل جماعـي</string>
     <string name="SgramSessionExport">تصـدير جلـسة</string>
     <string name="SgramDeveloperApi">واجهة المطور API</string>
-    <string name="SgramDeveloperApiTitle">واجهة المطور في MoGram Lite</string>
+    <string name="SgramDeveloperApiTitle">واجهة المطور في MoGram PRO</string>
     <string name="SgramDeveloperApiIntro">ميزة اختيارية تنفّذ أوامر Telegram على هذا الجهاز. مفاتيح تسجيل الدخول وملفات الجلسات لا تُرفع أبدًا. كل صلاحية متوقفة حتى تفعّلها بنفسك.</string>
     <string name="SgramDeveloperApiEnabled">تفعيل واجهة المطور</string>
     <string name="SgramDeveloperApiAccounts">السماح بعرض قائمة الحسابات</string>
@@ -50,7 +50,7 @@
     <string name="SgramDeveloperApiBoxPinPrompt">مفتاح Box العام المثبّت للخادم (64 خانة hex)</string>
     <string name="SgramDeveloperApiSignPinPrompt">مفتاح توقيع Ed25519 العام المثبّت للخادم (64 خانة hex)</string>
     <string name="SgramSessionExportTitle">تصدير جلسة</string>
-    <string name="SgramSessionExportWarning">ملف الجلسة أو نصها يمنح وصولًا كاملًا إلى حسابك. لا تحفظه إلا في مكان تتحكم به. سيُحفظ محليًا داخل التنزيلات في مجلد MoGram Lite، ولن يُرفع أو يُرسل إلى أي جهة. قد يرفض Telegram الجلسة إذا أُلغيت صلاحيتها.</string>
+    <string name="SgramSessionExportWarning">ملف الجلسة أو نصها يمنح وصولًا كاملًا إلى حسابك. لا تحفظه إلا في مكان تتحكم به. سيُحفظ محليًا داخل التنزيلات في مجلد MoGram PRO، ولن يُرفع أو يُرسل إلى أي جهة. قد يرفض Telegram الجلسة إذا أُلغيت صلاحيتها.</string>
     <string name="SgramSessionExportChooseFormat">اختر صيغة الاستيراد</string>
     <string name="SgramSessionExportConfirm">تصدير محلي</string>
     <string name="SgramSessionExportSaved">تم حفظ ملف الجلسة محليًا في التنزيلات.</string>
@@ -62,6 +62,19 @@
     <string name="SgramSessionExportTdataUnsupported">Telegram Desktop TData مخزن خاص متعدد الملفات، ولا يمكن إنشاؤه بأمان من مفتاح جلسة التطبيق وحده.</string>
     <string name="SgramSessionExportMadelineUnsupported">MadelineProto يستخدم مخزن جلسات خاصًا به؛ لا يمكن تحويله بصورة موثوقة من مفتاح الجلسة وحده.</string>
     <string name="SgramSessionExportTdlibUnsupported">TDLib يحتاج قاعدة بيانات وجلسة مشفّرة ينشئها TDLib؛ لا يمكن تحويل مفتاح التطبيق وحده إليها.</string>
+    <string name="SgramSessionExportIntro">صفحة تصدير جلسات الحسابات النشطة. اختر صيغة واحدة وحسابات متعددة، ثم صدّر جميع الجلسات المحددة دفعة واحدة إلى مجلد MoGram PRO في التنزيلات، مع تقرير مفصّل لكل حساب.</string>
+    <string name="SgramSessionExportFormatHeader">الصيغة</string>
+    <string name="SgramSessionExportAccountsHeader">الحسابات</string>
+    <string name="SgramSessionExportSelectAll">تحديد كل الحسابات</string>
+    <string name="SgramSessionExportAccountsNote">سيتم تصدير جلسة كاملة لكل حساب محدد. ملف الجلسة يعادل كلمة مرور الحساب بالكامل.</string>
+    <string name="SgramSessionExportUnsupportedNote">صيغ غير مدعومة: JSON Session، GramJS Session، Telegram Desktop TData، MadelineProto، TDLib — لا يمكن توليدها بأمان من مفتاح الجلسة وحده.</string>
+    <string name="SgramSessionExportBtn">تصدير الجلسات المحددة</string>
+    <string name="SgramSessionExportNoSelection">حدد حساباً واحداً على الأقل قبل التصدير.</string>
+    <string name="SgramSessionExportWorking">جارٍ التصدير…</string>
+    <string name="SgramSessionExportResultsHeader">نتائج التصدير</string>
+    <string name="SgramSessionExportAccountBot">حساب بوت</string>
+    <string name="SgramSessionExportValueSqlite">ملف .session كامل</string>
+    <string name="SgramSessionExportValueString">نص StringSession في ملف .txt</string>
     <string name="SgramProtectionDescription">تُعد الجلسات الموجودة موثوقة عند تفعيل الحماية. تُنهى الجلسات الجديدة بعد ذلك ما دام التطبيق متصلًا. إذا أوقف أندرويد التطبيق إجباريًا أو كان غير متصل، يتأخر الفحص حتى عودة الاتصال. لن تُنهى جلسة هذا الجهاز الحالية أبدًا.</string>
     <string name="SgramProtectionEnableFailed">تعذر التحقق من الجلسات الحالية؛ لم يتم تفعيل الحماية.</string>
     <string name="SgramProtectionEnabled">تم تفعيل الحماية وتسجيل الجلسات الحالية كجلسات موثوقة.</string>

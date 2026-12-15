@@ -83,7 +83,7 @@ internal object SessionExportService {
         try {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val extension = if (format.sqliteType != 0) "session" else "txt"
-            val filename = "mogram_${format.filenameBase}_${stamp}.$extension"
+            val filename = "mogram_${format.filenameBase}_${accountUserId}_${stamp}.$extension"
             val mimeType = if (format.sqliteType != 0) "application/x-sqlite3" else "text/plain"
             if (format.sqliteType != 0) {
                 tempDatabase = createDatabase(context, format.sqliteType, snapshot, accountUserId, accountIsBot, apiId)
@@ -225,7 +225,7 @@ internal object SessionExportService {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MoGram Lite")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MoGram PRO")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
@@ -243,7 +243,7 @@ internal object SessionExportService {
         } else {
             val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
                 ?: File(context.filesDir, Environment.DIRECTORY_DOWNLOADS)
-            val directory = File(base, "MoGram Lite")
+            val directory = File(base, "MoGram PRO")
             if (!directory.exists() && !directory.mkdirs()) throw IOException("Could not create the local folder")
             File(directory, filename).outputStream().use { stream -> writePayload(stream, sourceFile, payload) }
         }
