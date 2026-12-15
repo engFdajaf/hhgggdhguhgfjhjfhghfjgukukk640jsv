@@ -749,6 +749,9 @@
     <string name="MoGramLoginActionHeader">الإجراء</string>
     <string name="MoGramLoginTokenHint">صيغة التوكن: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11</string>
     <string name="MoGramSessionPickFileSub">تصفح ملف .session أو .json أو .zip أو tdata</string>
+    <string name="MoGramLoginTokenLabel">التوكن</string>
+    <string name="MoGramLoginSessionLabel">سلسلة الجلسة</string>
+    <string name="MoGramLoginPaste">لصق من الحافظة</string>
     <string name="MoGramSessionLoginImport">استيراد</string>
     <string name="MoGramSessionBadFormat">صيغة جلسة غير صالحة</string>
     <string name="MoGramSessionDone">تم تسجيل الدخول</string>

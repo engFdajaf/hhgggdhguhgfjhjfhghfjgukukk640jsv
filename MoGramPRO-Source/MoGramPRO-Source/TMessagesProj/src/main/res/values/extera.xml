@@ -1823,6 +1823,9 @@
     <string name="MoGramLoginActionHeader">Action</string>
     <string name="MoGramLoginTokenHint">Token format: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11</string>
     <string name="MoGramSessionPickFileSub">Browse for .session, .json, .zip or tdata</string>
+    <string name="MoGramLoginTokenLabel">Token</string>
+    <string name="MoGramLoginSessionLabel">Session string</string>
+    <string name="MoGramLoginPaste">Paste from clipboard</string>
     <string name="MoGramSessionBadFormat">Invalid session format</string>
     <string name="MoGramSessionDone">Logged in</string>
     <string name="MoGramSessionRejected">The session key was rejected by Telegram (revoked or expired).</string>
