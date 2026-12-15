@@ -181,7 +181,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
     @Override
     public View createView(Context context) {
         final FrameLayout frameLayout;
-        if (type == TYPE_TON || type == TYPE_STARS) {
+        if (type == TYPE_TON || !self) {
             scrollCoordinator = new SiblingRecyclerPagerLayout(context);
             scrollCoordinator.setCommonInsetsManagedExternally(true);
             scrollCoordinator.setGeometry(new SiblingRecyclerPagerLayout.Geometry() {
@@ -387,10 +387,8 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         });
 
         balanceButtonsLayout.addView(balanceButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
-        if (!self) {
-            balanceButtonsLayout.addView(new Space(context), LayoutHelper.createLinear(8, 48, 0, Gravity.FILL));
-            balanceButtonsLayout.addView(adsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
-        }
+        balanceButtonsLayout.addView(new Space(context), LayoutHelper.createLinear(8, 48, 0, Gravity.FILL));
+        balanceButtonsLayout.addView(adsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
         balanceLayout.addView(balanceButtonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL, 18, 13, 18, 0));
 
         tonBalanceLayout = new LinearLayout(context) {
@@ -750,6 +748,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
     private final int BALANCE = 1;
     private final int BUTTON_AFFILIATE = 2;
     private final int BUTTON_GIFTS = 3;
+    private final int BUTTON_TRANSACTIONS = 4;
 
     private CharSequence titleInfo;
     private CharSequence proceedsInfo;
@@ -800,10 +799,13 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
                 items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_AFFILIATE, Theme.getColor(Theme.key_color_green, resourceProvider), R.drawable.filled_earn_stars, applyNewSpan(getString(R.string.BotAffiliateProgramRowTitle)), getString(R.string.BotAffiliateProgramRowText)));
                 items.add(UItem.asShadow(-4, null));
             }
+            items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_TRANSACTIONS, Theme.getColor(Theme.key_color_orange, resourceProvider), R.drawable.filled_messages_paid, applyNewSpan(getString(R.string.MoGramBotStarsTransactionsRow)), getString(R.string.MoGramBotStarsTransactionsRowText)));
             items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_GIFTS, Theme.getColor(Theme.key_color_blue, resourceProvider), R.drawable.filled_gift_simple, applyNewSpan(getString(R.string.MoGramBotStarsGiftsRow)), getString(R.string.MoGramBotStarsGiftsRowText)));
             items.add(UItem.asShadow(-5, null));
-            transactionsRow = items.size();
-            items.add(UItem.asCustomShadow(transactionsBoundary, LayoutHelper.WRAP_CONTENT));
+            if (!self) {
+                transactionsRow = items.size();
+                items.add(UItem.asCustomShadow(transactionsBoundary, LayoutHelper.WRAP_CONTENT));
+            }
         } else if (type == TYPE_TON) {
             TLRPC.TL_payments_starsRevenueStats stats = s.getTONRevenueStats(bot_id, true);
             if (!self) {
@@ -888,6 +890,8 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
             presentFragment(new ChannelAffiliateProgramsFragment(bot_id));
         } else if (item.id == BUTTON_GIFTS) {
             presentProfileGifts();
+        } else if (item.id == BUTTON_TRANSACTIONS) {
+            presentFragment(new TransactionsFragment(bot_id));
         }
     }
 
@@ -1003,6 +1007,44 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.botStarsUpdated);
         checkStats();
         return super.onFragmentCreate();
+    }
+
+    // MoGram PRO: standalone transactions page for the self (bot account) layout,
+    // which uses the simple balance layout without the swipe-up pager.
+    public static class TransactionsFragment extends BaseFragment {
+
+        private final long botId;
+
+        public TransactionsFragment(long botId) {
+            this.botId = botId;
+            BotStarsController.getInstance(currentAccount).invalidateTransactions(botId, true);
+        }
+
+        @Override
+        public View createView(Context context) {
+            actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+            actionBar.setTitle(getString(R.string.MoGramBotStarsTransactionsRow));
+            actionBar.setAllowOverlayTitle(true);
+            if (AndroidUtilities.isTablet()) {
+                actionBar.setOccupyStatusBar(false);
+            }
+            actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+                @Override
+                public void onItemClick(int id) {
+                    if (id == -1) {
+                        finishFragment();
+                    }
+                }
+            });
+
+            FrameLayout frameLayout = new FrameLayout(context);
+            frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+            StarsIntroActivity.StarsTransactionsLayout layout = new StarsIntroActivity.StarsTransactionsLayout(
+                context, currentAccount, false, botId, getClassGuid(), getResourceProvider(), null);
+            frameLayout.addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            fragmentView = frameLayout;
+            return fragmentView;
+        }
     }
 
     private void checkStats() {

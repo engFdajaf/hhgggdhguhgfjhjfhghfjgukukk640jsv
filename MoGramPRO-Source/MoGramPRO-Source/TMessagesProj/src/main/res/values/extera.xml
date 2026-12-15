@@ -1710,6 +1710,8 @@
     <string name="MoGramBotFieldDesc">Description (shown at chat start)</string>
     <string name="MoGramBotStarsTitle">Bot Stars</string>
     <string name="MoGramBotStarsSub">Balance, revenue, withdrawals, gifts &amp; affiliate</string>
+    <string name="MoGramBotStarsTransactionsRow">Transactions</string>
+    <string name="MoGramBotStarsTransactionsRowText">Full history: all, incoming and outgoing</string>
     <string name="MoGramBotStarsGiftsRow">Received Gifts</string>
     <string name="MoGramBotStarsGiftsRowText">View, convert to Stars, upgrade or transfer your gifts</string>
     <string name="MoGramBotStarsRefundAction">Refund Stars</string>

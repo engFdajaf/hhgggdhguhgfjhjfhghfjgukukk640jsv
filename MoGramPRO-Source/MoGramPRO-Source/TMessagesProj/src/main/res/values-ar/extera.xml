@@ -638,6 +638,8 @@
     <string name="MoGramBotFieldDesc">الوصف (يظهر في بداية المحادثة)</string>
     <string name="MoGramBotStarsTitle">نجوم البوت</string>
     <string name="MoGramBotStarsSub">الرصيد والإيرادات والسحب والهدايا والإحالة</string>
+    <string name="MoGramBotStarsTransactionsRow">المعاملات</string>
+    <string name="MoGramBotStarsTransactionsRowText">السجل الكامل: الكل والواردة والصادرة</string>
     <string name="MoGramBotStarsGiftsRow">الهدايا المستلمة</string>
     <string name="MoGramBotStarsGiftsRowText">عرض هداياك وتحويلها لنجوم أو ترقيتها أو نقلها</string>
     <string name="MoGramBotStarsRefundAction">استرداد النجوم</string>
