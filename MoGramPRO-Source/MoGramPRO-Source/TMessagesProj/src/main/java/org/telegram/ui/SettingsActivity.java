@@ -103,6 +103,7 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -143,6 +144,8 @@ import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.voip.VoIPHelper;
+import org.telegram.ui.Stars.BotStarsActivity;
+import org.telegram.ui.Stars.BotStarsController;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
@@ -866,9 +869,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         items.add(UItem.asShadow(null));
         {
-            StarsController c = StarsController.getInstance(currentAccount);
-            long balance = c.getBalance().amount;
-            items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
+            final boolean isBot = UserConfig.getInstance(currentAccount).getCurrentUser() != null && UserConfig.getInstance(currentAccount).getCurrentUser().bot;
+            if (isBot) {
+                final BotStarsController bc = BotStarsController.getInstance(currentAccount);
+                bc.preloadStarsStats(getUserConfig().getClientUserId());
+                final long botBalance = bc.getAvailableBalance(getUserConfig().getClientUserId());
+                items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, botBalance > 0 ? StarsIntroActivity.formatStarsAmountString(TL_stars.StarsAmount.ofStars(botBalance), 0.85f, ' ') : ""));
+            } else {
+                StarsController c = StarsController.getInstance(currentAccount);
+                long balance = c.getBalance().amount;
+                items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
+            }
         }
         StarsController.getInstance(currentAccount, true).getBalance();
 
@@ -1002,7 +1013,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentSettingFragment(new PremiumPreviewFragment("settings"));
                 break;
             case 12:
-                presentSettingFragment(new StarsIntroActivity());
+                final TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+                if (currentUser != null && currentUser.bot) {
+                    presentSettingFragment(new BotStarsActivity(BotStarsActivity.TYPE_STARS, getUserConfig().getClientUserId()));
+                } else {
+                    presentSettingFragment(new StarsIntroActivity());
+                }
                 break;
             case 13:
                 presentSettingFragment(new TONIntroActivity());

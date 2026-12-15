@@ -1688,7 +1688,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
             private void onClick(UItem item, View view, int position, float x, float y) {
                 if (item.object instanceof TL_stars.StarsTransaction) {
-                    showTransactionSheet(getContext(), false, 0, currentAccount, (TL_stars.StarsTransaction) item.object, resourcesProvider);
+                    showTransactionSheet(getContext(), bot_id != 0, bot_id, currentAccount, (TL_stars.StarsTransaction) item.object, resourcesProvider);
                 }
             }
 
@@ -4840,6 +4840,46 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             button.setText(getString(R.string.OK), false);
         }
         linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 15, 16, 0));
+
+        if (bot && dialogId != 0 && !ton && !transaction.refund && !transaction.pending && !transaction.failed &&
+                positive && transaction.amount.amount > 0 &&
+                transaction.peer instanceof TL_stars.TL_starsTransactionPeer &&
+                transaction.peer.peer instanceof TLRPC.TL_peerUser) {
+            final long fromUserId = ((TLRPC.TL_peerUser) transaction.peer.peer).user_id;
+            if (fromUserId != dialogId) {
+                final ButtonWithCounterView refundButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
+                refundButton.setText(getString(R.string.MoGramBotStarsRefundAction), false);
+                linearLayout.addView(refundButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
+                refundButton.setOnClickListener(v -> {
+                    final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(fromUserId);
+                    final TLRPC.InputUser inputUser = user == null ? null : MessagesController.getInstance(currentAccount).getInputUser(user);
+                    if (inputUser == null || inputUser instanceof TLRPC.TL_inputUserEmpty) {
+                        BulletinFactory.of(sheet[0].topBulletinContainer, resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.MoGramBotStarsRefundUnavailable)).show();
+                        return;
+                    }
+                    final TL_stars.TL_payments_refundStarsCharge req = new TL_stars.TL_payments_refundStarsCharge();
+                    req.user_id = inputUser;
+                    req.charge_id = transaction.id;
+                    refundButton.setLoading(true);
+                    ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+                        refundButton.setLoading(false);
+                        if (res instanceof TLRPC.Updates) {
+                            MessagesController.getInstance(currentAccount).processUpdates((TLRPC.Updates) res, false);
+                            BotStarsController.getInstance(currentAccount).invalidateTransactions(dialogId, true);
+                            BotStarsController.getInstance(currentAccount).getStarsRevenueStats(dialogId, true);
+                            BulletinFactory.of(sheet[0].topBulletinContainer, resourcesProvider).createSimpleBulletin(R.raw.contact_check, getString(R.string.MoGramBotStarsRefundDone)).show();
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (sheet[0] != null) {
+                                    sheet[0].dismiss();
+                                }
+                            }, 1500);
+                        } else {
+                            BulletinFactory.of(sheet[0].topBulletinContainer, resourcesProvider).createSimpleBulletin(R.raw.error, err != null && !TextUtils.isEmpty(err.text) ? err.text : getString(R.string.MoGramBotStarsRefundFailed)).show();
+                        }
+                    }));
+                });
+            }
+        }
 
         b.setCustomView(linearLayout);
         sheet[0] = b.create();

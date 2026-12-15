@@ -23,6 +23,7 @@ import java.util.ArrayList
  */
 class MoGramBotPreferencesActivity : BasePreferencesActivity() {
     private enum class Setting {
+        STARS,
         FREEZE_BOT,
         EDIT_NAME,
         EDIT_ABOUT,
@@ -62,6 +63,15 @@ class MoGramBotPreferencesActivity : BasePreferencesActivity() {
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        val selfId = UserConfig.getInstance(account).getClientUserId()
+        val botStars = org.telegram.ui.Stars.BotStarsController.getInstance(account)
+        botStars.preloadStarsStats(selfId)
+        val botBalance = botStars.getAvailableBalance(selfId)
+        items.add(uButton(Setting.STARS, getString(R.string.MoGramBotStarsTitle),
+            icon = R.drawable.settings_stars,
+            value = if (botBalance > 0) org.telegram.ui.Stars.StarsIntroActivity.formatStarsAmountString(
+                org.telegram.tgnet.tl.TL_stars.StarsAmount.ofStars(botBalance), 0.85f, ' ') else null,
+            subtext = getString(R.string.MoGramBotStarsSub)))
         items.add(UItem.asHeader(getString(R.string.MoGramBotToolsIdentity)))
         items.add(uButton(Setting.FREEZE_BOT, getString(R.string.MoGramBotFreeze)))
         items.add(uButton(Setting.EDIT_NAME, getString(R.string.MoGramBotEditName),
@@ -82,6 +92,12 @@ class MoGramBotPreferencesActivity : BasePreferencesActivity() {
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         if (item.id !in 1..Setting.entries.size) return
         when (Setting.entries[item.id - 1]) {
+            Setting.STARS -> presentFragment(
+                org.telegram.ui.Stars.BotStarsActivity(
+                    org.telegram.ui.Stars.BotStarsActivity.TYPE_STARS,
+                    UserConfig.getInstance(account).getClientUserId()
+                )
+            )
             Setting.FREEZE_BOT -> {
                 val builder = AlertDialog.Builder(parentActivity ?: return)
                 if (MoGramBotTools.isFrozen(account)) {
