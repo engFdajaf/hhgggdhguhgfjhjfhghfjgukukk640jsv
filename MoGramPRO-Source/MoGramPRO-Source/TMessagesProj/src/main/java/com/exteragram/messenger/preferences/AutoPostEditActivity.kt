@@ -110,6 +110,26 @@ class AutoPostEditActivity(private val taskId: Long = 0) :
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         val df = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
 
+        // ===== live status (existing tasks only) =====
+        val liveTask = if (taskId != 0L) MoGramAutoPost.getTask(taskId) else null
+        if (liveTask != null) {
+            items.add(UItem.asHeader(getString(R.string.MoGramAutoPostStatusHeader)))
+            if (liveTask.sentCount > 0) {
+                items.add(UItem.asButton(0, getString(R.string.MoGramAutoPostStatSent),
+                    Integer.toString(liveTask.sentCount)))
+            }
+            if (liveTask.nextRun > 0) {
+                items.add(UItem.asButton(0, getString(R.string.MoGramAutoPostStatNext),
+                    df.format(Date(liveTask.nextRun))))
+            }
+            if (liveTask.lastError.isNotBlank()) {
+                val err = liveTask.lastError.trim()
+                items.add(UItem.asButton(0, getString(R.string.MoGramAutoPostLastErr),
+                    if (err.length > 40) err.substring(0, 40) + "…" else err))
+            }
+            items.add(UItem.asShadow(getString(R.string.MoGramAutoPostHeroDesc)))
+        }
+
         // ===== targets =====
         items.add(UItem.asHeader(getString(R.string.MoGramAutoPostTargets)))
         items.add(uButton(Setting.EDIT_TARGETS, getString(R.string.MoGramAutoPostManageTargets),
