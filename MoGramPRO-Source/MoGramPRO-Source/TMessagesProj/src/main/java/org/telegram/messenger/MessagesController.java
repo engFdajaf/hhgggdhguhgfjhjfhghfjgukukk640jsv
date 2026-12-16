@@ -16531,6 +16531,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private int isValidUpdate(TLRPC.Updates updates, int type) {
+        // MoGram PRO: bot sessions get sparse pts/seq streams the server never fills
+        // in via updates.getDifference — accept every pushed update in real time.
+        final TLRPC.User mogramUser = getUserConfig().getCurrentUser();
+        if (mogramUser != null && mogramUser.bot) {
+            return 0;
+        }
         if (type == 0) {
             int seq = getUpdateSeq(updates);
             if (getMessagesStorage().getLastSeqValue() + 1 == seq || getMessagesStorage().getLastSeqValue() == seq) {
@@ -17129,6 +17135,22 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void getDifference(int pts, int date, int qts, boolean slice) {
+        // MoGram PRO: bot sessions — the server may never answer updates.getDifference,
+        // which left the app stuck on "Updating" forever. Bots receive their updates
+        // pushed in real time, so just clear the state and never request a difference.
+        final TLRPC.User mogramBotUser = getUserConfig().getCurrentUser();
+        if (mogramBotUser != null && mogramBotUser.bot) {
+            gettingDifference = false;
+            getConnectionsManager().setIsUpdating(false);
+            if (getMessagesStorage().getLastPtsValue() == 0) {
+                getMessagesStorage().setLastPtsValue(1);
+                getMessagesStorage().setLastSeqValue(1);
+                getMessagesStorage().setLastQtsValue(1);
+                getMessagesStorage().setLastDateValue(getConnectionsManager().getCurrentTime());
+                getMessagesStorage().saveDiffParams(1, 1, getConnectionsManager().getCurrentTime(), 1);
+            }
+            return;
+        }
         registerForPush(SharedConfig.pushType, SharedConfig.pushString);
         if (getMessagesStorage().getLastPtsValue() == 0) {
             loadCurrentState();
