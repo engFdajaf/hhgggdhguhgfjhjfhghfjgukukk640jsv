@@ -3786,6 +3786,76 @@ public class TL_stars {
         }
     }
 
+    public static class TL_inputStarsTransaction extends TLObject {
+        public static final int constructor = 0x206ae6d1;
+
+        public int flags;
+        public boolean refund;
+        public String id;
+
+        public static TL_inputStarsTransaction asRefund(String id) {
+            TL_inputStarsTransaction t = new TL_inputStarsTransaction();
+            t.id = id;
+            return t;
+        }
+
+        public static TL_inputStarsTransaction asId(String id) {
+            TL_inputStarsTransaction t = new TL_inputStarsTransaction();
+            t.id = id;
+            return t;
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, refund);
+            stream.writeInt32(flags);
+            stream.writeString(id);
+        }
+    }
+
+    public static class TL_payments_refundStarsCharge extends TLObject {
+        public static final int constructor = 0x25ae8f4a;
+
+        public TLRPC.InputUser user_id;
+        public String charge_id;
+
+        public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
+            return TLRPC.Updates.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            user_id.serializeToStream(stream);
+            stream.writeString(charge_id);
+        }
+    }
+
+    public static class TL_payments_getStarsTransactionsByID extends TLObject {
+        public static final int constructor = 0x2dca16b8;
+
+        public int flags;
+        public boolean ton;
+        public TLRPC.InputPeer peer;
+        public ArrayList<TL_inputStarsTransaction> id = new ArrayList<>();
+
+        public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
+            return StarsStatus.TLdeserialize(stream, constructor, exception);
+        }
+
+        public void serializeToStream(OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_0, ton);
+            stream.writeInt32(flags);
+            peer.serializeToStream(stream);
+            stream.writeInt32(0x1cb5c415);
+            int count = id.size();
+            stream.writeInt32(count);
+            for (int a = 0; a < count; a++) {
+                id.get(a).serializeToStream(stream);
+            }
+        }
+    }
+
     public static class TL_payments_sendStarsForm extends TLMethod<TLRPC.payments_PaymentResult> {
         public static final int constructor = 0x7998c914;
 

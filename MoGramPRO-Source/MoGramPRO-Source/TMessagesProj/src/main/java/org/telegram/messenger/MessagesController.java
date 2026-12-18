@@ -5060,7 +5060,13 @@ public class MessagesController extends BaseController implements NotificationCe
         if (keelAliveChanged) {
             ApplicationLoader.startPushService();
             ConnectionsManager connectionsManager = getConnectionsManager();
-            connectionsManager.setPushConnectionEnabled(connectionsManager.isPushConnectionEnabled());
+            // MoGram PRO: never let the background connection drop for bot accounts
+            boolean mogramBotKeepAlive = false;
+            try {
+                TLRPC.User mogramUser = getUserConfig().getCurrentUser();
+                mogramBotKeepAlive = mogramUser != null && mogramUser.bot;
+            } catch (Throwable ignore) {}
+            connectionsManager.setPushConnectionEnabled(connectionsManager.isPushConnectionEnabled() || mogramBotKeepAlive);
         }
         if (storiesChanged) {
             AndroidUtilities.runOnUIThread(() -> {
@@ -16461,6 +16467,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, (response, error) -> {
             updatingState = false;
             if (error == null) {
+                mogramStateFailures = 0;
                 TLRPC.TL_updates_state res = (TLRPC.TL_updates_state) response;
                 getMessagesStorage().setLastDateValue(res.date);
                 getMessagesStorage().setLastPtsValue(res.pts);
@@ -16472,11 +16479,27 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().saveDiffParams(getMessagesStorage().getLastSeqValue(), getMessagesStorage().getLastPtsValue(), getMessagesStorage().getLastDateValue(), getMessagesStorage().getLastQtsValue());
             } else {
                 if (error.code != 401) {
+                    mogramStateFailures++;
+                    if (mogramStateFailures >= 5) {
+                        // MoGram PRO: server keeps rejecting updates.getState (e.g. bot
+                        // sessions) — seed a minimal state so the app starts instead of
+                        // retrying the same failing request forever.
+                        mogramStateFailures = 0;
+                        FileLog.e("MoGram: updates.getState failed " + error.code + " " + error.text + " — seeding minimal state");
+                        getMessagesStorage().setLastDateValue(getConnectionsManager().getCurrentTime());
+                        getMessagesStorage().setLastPtsValue(1);
+                        getMessagesStorage().setLastSeqValue(1);
+                        getMessagesStorage().setLastQtsValue(1);
+                        getMessagesStorage().saveDiffParams(1, 1, getConnectionsManager().getCurrentTime(), 1);
+                        return;
+                    }
                     loadCurrentState();
                 }
             }
         });
     }
+
+    private int mogramStateFailures;
 
     private int getUpdateSeq(TLRPC.Updates updates) {
         if (updates instanceof TLRPC.TL_updatesCombined) {
@@ -16508,6 +16531,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private int isValidUpdate(TLRPC.Updates updates, int type) {
+        // MoGram PRO: bot sessions get sparse pts/seq streams the server never fills
+        // in via updates.getDifference — accept every pushed update in real time.
+        final TLRPC.User mogramUser = getUserConfig().getCurrentUser();
+        if (mogramUser != null && mogramUser.bot) {
+            return 0;
+        }
         if (type == 0) {
             int seq = getUpdateSeq(updates);
             if (getMessagesStorage().getLastSeqValue() + 1 == seq || getMessagesStorage().getLastSeqValue() == seq) {
@@ -17106,6 +17135,22 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void getDifference(int pts, int date, int qts, boolean slice) {
+        // MoGram PRO: bot sessions — the server may never answer updates.getDifference,
+        // which left the app stuck on "Updating" forever. Bots receive their updates
+        // pushed in real time, so just clear the state and never request a difference.
+        final TLRPC.User mogramBotUser = getUserConfig().getCurrentUser();
+        if (mogramBotUser != null && mogramBotUser.bot) {
+            gettingDifference = false;
+            getConnectionsManager().setIsUpdating(false);
+            if (getMessagesStorage().getLastPtsValue() == 0) {
+                getMessagesStorage().setLastPtsValue(1);
+                getMessagesStorage().setLastSeqValue(1);
+                getMessagesStorage().setLastQtsValue(1);
+                getMessagesStorage().setLastDateValue(getConnectionsManager().getCurrentTime());
+                getMessagesStorage().saveDiffParams(1, 1, getConnectionsManager().getCurrentTime(), 1);
+            }
+            return;
+        }
         registerForPush(SharedConfig.pushType, SharedConfig.pushString);
         if (getMessagesStorage().getLastPtsValue() == 0) {
             loadCurrentState();

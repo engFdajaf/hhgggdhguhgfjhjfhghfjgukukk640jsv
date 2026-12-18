@@ -18,7 +18,7 @@ internal object MoGramApiPreferences {
     private const val PREFS_NAME = "mogram_lite_developer_api_settings"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_SERVER_URL = "server_url"
-    const val DEFAULT_SERVER_URL = "http://mogram-api.kdns.fr:20276"
+    const val DEFAULT_SERVER_URL = "http://147.135.213.131:20304"
 
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 

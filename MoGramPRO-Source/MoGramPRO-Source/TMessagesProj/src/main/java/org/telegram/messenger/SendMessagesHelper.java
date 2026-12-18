@@ -4461,6 +4461,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return;
         }
 
+        if (com.exteragram.messenger.utils.MoGramAutoPost.captureSend(currentAccount, sendMessageParams)) {
+            return;
+        }
+
         LocaleUtils.replaceCustomEmojis(currentAccount, sendMessageParams.peer, sendMessageParams.entities);
 
         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?

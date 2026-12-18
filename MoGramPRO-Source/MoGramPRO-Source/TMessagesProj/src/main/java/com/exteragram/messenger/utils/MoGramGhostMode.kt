@@ -10,6 +10,7 @@ import org.telegram.tgnet.tl.TL_account
  * active session or other Telegram actions can still update server-side activity.
  */
 object MoGramGhostMode {
+    private const val KEY_HIDE_STORY_VIEWS = "hideStoryViews"
     private const val KEY_HIDE_READ = "mogram_ghost_hide_read"
     private const val KEY_HIDE_CONTENT_READ = "mogram_ghost_hide_content_read"
     private const val KEY_HIDE_TYPING = "mogram_ghost_hide_typing"
@@ -28,6 +29,10 @@ object MoGramGhostMode {
 
     @JvmStatic fun sendOfflineStatus(): Boolean = preferences().getBoolean(KEY_SEND_OFFLINE_STATUS, false)
     @JvmStatic fun setSendOfflineStatus(value: Boolean) { preferences().edit().putBoolean(KEY_SEND_OFFLINE_STATUS, value).apply() }
+
+    /** AyuGram "Hide story views": stories are marked read locally but stories.readStories is never sent. */
+    @JvmStatic fun hideStoryViews(): Boolean = preferences().getBoolean(KEY_HIDE_STORY_VIEWS, false)
+    @JvmStatic fun setHideStoryViews(value: Boolean) { preferences().edit().putBoolean(KEY_HIDE_STORY_VIEWS, value).apply() }
 
     /** Rewrite the existing status request; no new request is generated. */
     @JvmStatic

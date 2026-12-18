@@ -466,6 +466,27 @@ void applyDatacenterAddress(JNIEnv *env, jclass c, jint instanceNum, jint datace
     }
 }
 
+void setDatacenterAuthKey(JNIEnv *env, jclass c, jint instanceNum, jint datacenterId, jbyteArray keyArray) {
+    jsize len = env->GetArrayLength(keyArray);
+    if (len <= 0 || len > 1024) {
+        return;
+    }
+    jbyte *bytes = env->GetByteArrayElements(keyArray, nullptr);
+    uint8_t *keyBytes = new uint8_t[len];
+    memcpy(keyBytes, bytes, (size_t) len);
+    env->ReleaseByteArrayElements(keyArray, bytes, JNI_ABORT);
+
+    int64_t authKeyId;
+    // MTProto auth_key_id = the low 64 bits of SHA1(auth_key), read little-endian
+    // (same as Handshake.cpp: position(digestStart + 12); readInt64()).
+    uint8_t sha1Buffer[SHA_DIGEST_LENGTH];
+    SHA1(keyBytes, (size_t) len, sha1Buffer);
+    memcpy(&authKeyId, sha1Buffer + 12, 8);
+
+    ConnectionsManager::getInstance(instanceNum).setDatacenterAuthKey((uint32_t) datacenterId, new ByteArray(keyBytes, len), authKeyId);
+    delete[] keyBytes;
+}
+
 void setProxySettings(JNIEnv *env, jclass c, jint instanceNum, jstring address, jint port, jstring username, jstring password, jstring secret) {
     const char *addressStr = env->GetStringUTFChars(address, 0);
     const char *usernameStr = env->GetStringUTFChars(username, 0);
@@ -781,6 +802,7 @@ static JNINativeMethod ConnectionsManagerMethods[] = {
         {"native_cancelRequestsForGuid", "(II)V", (void *) cancelRequestsForGuid},
         {"native_bindRequestToGuid", "(III)V", (void *) bindRequestToGuid},
         {"native_applyDatacenterAddress", "(IILjava/lang/String;I)V", (void *) applyDatacenterAddress},
+        {"native_setDatacenterAuthKey", "(II[B)V", (void *) setDatacenterAuthKey},
         {"native_setProxySettings", "(ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (void *) setProxySettings},
         {"native_getConnectionState", "(I)I", (void *) getConnectionState},
         {"native_setUserId", "(IJ)V", (void *) setUserId},

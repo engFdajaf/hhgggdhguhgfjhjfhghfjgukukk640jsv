@@ -10,7 +10,7 @@ import org.telegram.ui.Components.UniversalAdapter
 import java.util.ArrayList
 
 class MoGramGhostModePreferencesActivity : BasePreferencesActivity() {
-    private enum class Setting { HIDE_READ, HIDE_CONTENT_READ, HIDE_TYPING, SEND_OFFLINE_STATUS }
+    private enum class Setting { HIDE_READ, HIDE_CONTENT_READ, HIDE_TYPING, SEND_OFFLINE_STATUS, HIDE_STORY_VIEWS }
 
     override fun getTitle(): String = getString(R.string.MoGramGhostModeTitle)
 
@@ -20,7 +20,8 @@ class MoGramGhostModePreferencesActivity : BasePreferencesActivity() {
         items.add(uCheck(Setting.HIDE_CONTENT_READ, getString(R.string.MoGramGhostHideContentRead), MoGramGhostMode.hideContentReadReceipts()))
         items.add(uCheck(Setting.HIDE_TYPING, getString(R.string.MoGramGhostHideTyping), MoGramGhostMode.hideTypingStatus()))
         items.add(uCheck(Setting.SEND_OFFLINE_STATUS, getString(R.string.MoGramGhostOfflineStatus), MoGramGhostMode.sendOfflineStatus()))
-        items.add(UItem.asShadow(getString(R.string.MoGramGhostModeLimitations)))
+        items.add(uCheck(Setting.HIDE_STORY_VIEWS, getString(R.string.MoGramHideStoryViews), MoGramGhostMode.hideStoryViews()))
+        items.add(UItem.asShadow(getString(R.string.MoGramHideStoryViewsInfo)))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -30,6 +31,7 @@ class MoGramGhostModePreferencesActivity : BasePreferencesActivity() {
             Setting.HIDE_CONTENT_READ -> toggleBooleanSettingAndRefresh(item, MoGramGhostMode::setHideContentReadReceipts)
             Setting.HIDE_TYPING -> toggleBooleanSettingAndRefresh(item, MoGramGhostMode::setHideTypingStatus)
             Setting.SEND_OFFLINE_STATUS -> toggleBooleanSettingAndRefresh(item, MoGramGhostMode::setSendOfflineStatus)
+            Setting.HIDE_STORY_VIEWS -> toggleBooleanSettingAndRefresh(item, MoGramGhostMode::setHideStoryViews)
         }
     }
 }

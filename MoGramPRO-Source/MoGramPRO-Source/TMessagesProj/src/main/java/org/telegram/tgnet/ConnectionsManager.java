@@ -236,6 +236,15 @@ public class ConnectionsManager extends BaseController {
         }
         String configPath = config.toString();
         boolean enablePushConnection = isPushConnectionEnabled();
+        // MoGram PRO: bot accounts must NEVER lose the background connection —
+        // without the persistent push connection tgnet suspends all sockets ~10s
+        // after the app is paused and the bot stops receiving messages until resumed.
+        try {
+            TLRPC.User _keepAliveUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+            if (_keepAliveUser != null && _keepAliveUser.bot) {
+                enablePushConnection = true;
+            }
+        } catch (Throwable ignore) {}
         try {
             systemLangCode = LocaleController.getSystemLocaleStringIso639().toLowerCase();
             langCode = LocaleController.getLocaleStringIso639().toLowerCase();
@@ -737,6 +746,15 @@ public class ConnectionsManager extends BaseController {
         native_applyDatacenterAddress(currentAccount, datacenterId, ipAddress, port);
     }
 
+    // MoGram PRO: install an imported session auth key onto a datacenter (session-file login)
+    public void setDatacenterAuthKey(int datacenterId, byte[] key) {
+        native_setDatacenterAuthKey(currentAccount, datacenterId, key);
+    }
+
+    public void moveToDatacenter(int datacenterId) {
+        native_moveDatacenter(currentAccount, datacenterId);
+    }
+
     public int getConnectionState() {
         if (connectionState == ConnectionStateConnected && isUpdating) {
             return ConnectionStateUpdating;
@@ -1123,6 +1141,7 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setIpStrategy(int currentAccount, byte value);
     public static native void native_updateDcSettings(int currentAccount);
     public static native void native_moveDatacenter(int currentAccount, int datacenterId);
+    public static native void native_setDatacenterAuthKey(int currentAccount, int datacenterId, byte[] key);
     public static native void native_setNetworkAvailable(int currentAccount, boolean value, int networkType, boolean slow);
     public static native void native_resumeNetwork(int currentAccount, boolean partial);
     public static native long native_getCurrentTimeMillis(int currentAccount);
@@ -1176,10 +1195,42 @@ public class ConnectionsManager extends BaseController {
                 return;
             }
             isUpdating = value;
+            if (value) {
+                scheduleUpdatingWatchdog();
+            } else {
+                cancelUpdatingWatchdog();
+            }
             if (connectionState == ConnectionStateConnected) {
                 AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
             }
         });
+    }
+
+    private Runnable updatingWatchdog;
+
+    // MoGram PRO: if a difference request hangs (no response, no error — e.g. bot
+    // sessions the server never answers), the overlay stays on "Updating" forever.
+    // Force-clear it after a safe timeout so the app always recovers.
+    private void scheduleUpdatingWatchdog() {
+        cancelUpdatingWatchdog();
+        updatingWatchdog = () -> {
+            if (isUpdating) {
+                FileLog.e("MoGram: connection stuck in Updating for 45s — forcing isUpdating=false");
+                isUpdating = false;
+                updatingWatchdog = null;
+                if (connectionState == ConnectionStateConnected) {
+                    AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+                }
+            }
+        };
+        AndroidUtilities.runOnUIThread(updatingWatchdog, 45000);
+    }
+
+    private void cancelUpdatingWatchdog() {
+        if (updatingWatchdog != null) {
+            AndroidUtilities.cancelRunOnUIThread(updatingWatchdog);
+            updatingWatchdog = null;
+        }
     }
 
     @SuppressLint("NewApi")

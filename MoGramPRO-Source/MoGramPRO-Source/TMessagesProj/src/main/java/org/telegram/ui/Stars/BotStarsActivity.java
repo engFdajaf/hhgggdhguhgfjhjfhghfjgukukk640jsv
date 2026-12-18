@@ -14,6 +14,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
@@ -82,6 +83,7 @@ import me.vkryl.android.animator.BoolAnimator;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
+import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.StatisticActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.TwoStepVerificationActivity;
@@ -161,9 +163,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
 
         if (type == TYPE_STARS) {
             BotStarsController.getInstance(currentAccount).preloadStarsStats(bot_id);
-            if (!self) {
-                BotStarsController.getInstance(currentAccount).invalidateTransactions(bot_id, true);
-            }
+            BotStarsController.getInstance(currentAccount).invalidateTransactions(bot_id, true);
         } else if (type == TYPE_TON) {
             BotStarsController.getInstance(currentAccount).preloadTonStats(bot_id);
         }
@@ -387,10 +387,8 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         });
 
         balanceButtonsLayout.addView(balanceButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
-        if (!self) {
-            balanceButtonsLayout.addView(new Space(context), LayoutHelper.createLinear(8, 48, 0, Gravity.FILL));
-            balanceButtonsLayout.addView(adsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
-        }
+        balanceButtonsLayout.addView(new Space(context), LayoutHelper.createLinear(8, 48, 0, Gravity.FILL));
+        balanceButtonsLayout.addView(adsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
         balanceLayout.addView(balanceButtonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL, 18, 13, 18, 0));
 
         tonBalanceLayout = new LinearLayout(context) {
@@ -438,7 +436,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         });
         tonBalanceLayout.addView(tonBalanceButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL, 18, 13, 18, 0));
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, this::onItemLongClick);
+        listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, null);
         listView.setSections();
         listView.adapter.setApplyBackground(false);
         listView.setCaptureSectionsDecoratorAllowed(true);
@@ -749,6 +747,8 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
 
     private final int BALANCE = 1;
     private final int BUTTON_AFFILIATE = 2;
+    private final int BUTTON_GIFTS = 3;
+    private final int BUTTON_TRANSACTIONS = 4;
 
     private CharSequence titleInfo;
     private CharSequence proceedsInfo;
@@ -795,11 +795,14 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asBlackHeader(getString(R.string.BotStarsAvailableBalance)));
             items.add(UItem.asCustom(BALANCE, balanceLayout));
             items.add(UItem.asShadow(-3, withdrawInfo));
+            if (getMessagesController().starrefConnectAllowed) {
+                items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_AFFILIATE, Theme.getColor(Theme.key_color_green, resourceProvider), R.drawable.filled_earn_stars, applyNewSpan(getString(R.string.BotAffiliateProgramRowTitle)), getString(R.string.BotAffiliateProgramRowText)));
+                items.add(UItem.asShadow(-4, null));
+            }
+            items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_TRANSACTIONS, Theme.getColor(Theme.key_color_orange, resourceProvider), R.drawable.filled_messages_paid, applyNewSpan(getString(R.string.MoGramBotStarsTransactionsRow)), getString(R.string.MoGramBotStarsTransactionsRowText)));
+            items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_GIFTS, Theme.getColor(Theme.key_color_blue, resourceProvider), R.drawable.filled_gift_simple, applyNewSpan(getString(R.string.MoGramBotStarsGiftsRow)), getString(R.string.MoGramBotStarsGiftsRowText)));
+            items.add(UItem.asShadow(-5, null));
             if (!self) {
-                if (getMessagesController().starrefConnectAllowed) {
-                    items.add(AffiliateProgramFragment.ColorfulTextCell.Factory.as(BUTTON_AFFILIATE, Theme.getColor(Theme.key_color_green, resourceProvider), R.drawable.filled_earn_stars, applyNewSpan(getString(R.string.BotAffiliateProgramRowTitle)), getString(R.string.BotAffiliateProgramRowText)));
-                    items.add(UItem.asShadow(-4, null));
-                }
                 transactionsRow = items.size();
                 items.add(UItem.asCustomShadow(transactionsBoundary, LayoutHelper.WRAP_CONTENT));
             }
@@ -885,7 +888,20 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
             ChannelMonetizationLayout.showTransactionSheet(getContext(), currentAccount, (TL_stats.BroadcastRevenueTransaction) item.object, bot_id, resourceProvider);
         } else if (item.id == BUTTON_AFFILIATE) {
             presentFragment(new ChannelAffiliateProgramsFragment(bot_id));
+        } else if (item.id == BUTTON_GIFTS) {
+            presentProfileGifts();
+        } else if (item.id == BUTTON_TRANSACTIONS) {
+            presentFragment(new TransactionsFragment(bot_id));
         }
+    }
+
+    private void presentProfileGifts() {
+        TLRPC.User bot = getMessagesController().getUser(bot_id);
+        if (bot == null) return;
+        Bundle args = new Bundle();
+        args.putLong("user_id", bot_id);
+        args.putBoolean("open_gifts", true);
+        presentFragment(new ProfileActivity(args));
     }
 
     private void setStarsBalance(TL_stars.StarsAmount crypto_amount, int blockedUntil) {
@@ -991,6 +1007,44 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.botStarsUpdated);
         checkStats();
         return super.onFragmentCreate();
+    }
+
+    // MoGram PRO: standalone transactions page for the self (bot account) layout,
+    // which uses the simple balance layout without the swipe-up pager.
+    public static class TransactionsFragment extends BaseFragment {
+
+        private final long botId;
+
+        public TransactionsFragment(long botId) {
+            this.botId = botId;
+            BotStarsController.getInstance(currentAccount).invalidateTransactions(botId, true);
+        }
+
+        @Override
+        public View createView(Context context) {
+            actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+            actionBar.setTitle(getString(R.string.MoGramBotStarsTransactionsRow));
+            actionBar.setAllowOverlayTitle(true);
+            if (AndroidUtilities.isTablet()) {
+                actionBar.setOccupyStatusBar(false);
+            }
+            actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+                @Override
+                public void onItemClick(int id) {
+                    if (id == -1) {
+                        finishFragment();
+                    }
+                }
+            });
+
+            FrameLayout frameLayout = new FrameLayout(context);
+            frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+            StarsIntroActivity.StarsTransactionsLayout layout = new StarsIntroActivity.StarsTransactionsLayout(
+                context, currentAccount, false, botId, getClassGuid(), getResourceProvider(), null);
+            frameLayout.addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            fragmentView = frameLayout;
+            return fragmentView;
+        }
     }
 
     private void checkStats() {

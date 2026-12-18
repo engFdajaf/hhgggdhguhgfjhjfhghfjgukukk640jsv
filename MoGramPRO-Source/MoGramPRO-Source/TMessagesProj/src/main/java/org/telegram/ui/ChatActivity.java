@@ -134,6 +134,7 @@ import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.utils.MoGramAutoPost;
 import com.exteragram.messenger.export.ui.ExportActivity;
 import com.exteragram.messenger.player.PlayerLauncher;
 import com.exteragram.messenger.player.mini.MiniPlayerUiHelper;
@@ -3689,6 +3690,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (com.exteragram.messenger.utils.MoGramChatsPrivacy.isLocked(currentAccount, dialog_id)) {
+            com.exteragram.messenger.utils.MoGramChatsPrivacy.relockDialog(currentAccount, dialog_id);
+        }
         if (swipeActionsHelper != null) {
             swipeActionsHelper.detach();
         }
@@ -4162,7 +4166,7 @@ public class ChatActivity extends BaseFragment implements
                     } else if (actionBar.isActionModeShowed()) {
                         clearSelectionMode();
                     } else {
-                        if (chatMode == MODE_QUICK_REPLIES && (messages.isEmpty() || threadMessageId == 0)) {
+                        if (chatMode == MODE_QUICK_REPLIES && !MoGramAutoPost.isCapturing() && (messages.isEmpty() || threadMessageId == 0)) {
                             showQuickRepliesRemoveAlert();
                             return;
                         }
@@ -4662,7 +4666,7 @@ public class ChatActivity extends BaseFragment implements
 
         ActionBarMenu menu = actionBar.createMenu();
 
-        if (chatMode == MODE_QUICK_REPLIES && !QuickRepliesController.isSpecial(quickReplyShortcut)) {
+        if (chatMode == MODE_QUICK_REPLIES && !QuickRepliesController.isSpecial(quickReplyShortcut) && !MoGramAutoPost.isCapturing()) {
             menu.addItem(edit_quick_reply, R.drawable.group_edit).setContentDescription(LocaleController.getString(R.string.Edit));
         }
 
@@ -9478,6 +9482,10 @@ public class ChatActivity extends BaseFragment implements
                     chatActivityEnterView.restoreVoiceRecording(once, timerStart);
                 }
             });
+        }
+
+        if (com.exteragram.messenger.utils.MoGramChatsPrivacy.isLockedAndNotUnlocked(currentAccount, dialog_id)) {
+            com.exteragram.messenger.utils.MoGramChatsPrivacy.attachLockOverlay(this, (android.view.ViewGroup) fragmentView, () -> {});
         }
 
         return fragmentView;
@@ -30346,7 +30354,7 @@ public class ChatActivity extends BaseFragment implements
             }));
             bottomOverlayLinksText.setClickable(false);
             showBottomOverlayProgress(false, false);
-        } else if (editingMessageObject == null && chatMode == MODE_QUICK_REPLIES && messages.size() >= getMessagesController().config.quickReplyMessagesLimit.get()) {
+        } else if (editingMessageObject == null && chatMode == MODE_QUICK_REPLIES && !MoGramAutoPost.isCapturing() && messages.size() >= getMessagesController().config.quickReplyMessagesLimit.get()) {
             bottomOverlayLinks = true;
             bottomOverlayChatText.setVisibility(View.GONE);
             bottomOverlayLinksText.setVisibility(View.VISIBLE);
@@ -38087,7 +38095,7 @@ public class ChatActivity extends BaseFragment implements
         } else if (ChatObject.isMonoForum(currentChat) && !isSubscriberSuggestions && topicsTabs != null && getTopicId() != 0) {
             if (invoked) topicsTabs.selectTopic(0, topicChangedFromMessage);
             return false;
-        } else if (chatMode == MODE_QUICK_REPLIES && !(QuickRepliesController.GREETING.equalsIgnoreCase(quickReplyShortcut) || QuickRepliesController.AWAY.equalsIgnoreCase(quickReplyShortcut)) && (messages.isEmpty() || threadMessageId == 0)) {
+        } else if (chatMode == MODE_QUICK_REPLIES && !MoGramAutoPost.isCapturing() && !(QuickRepliesController.GREETING.equalsIgnoreCase(quickReplyShortcut) || QuickRepliesController.AWAY.equalsIgnoreCase(quickReplyShortcut)) && (messages.isEmpty() || threadMessageId == 0)) {
             if (invoked) showQuickRepliesRemoveAlert();
             return false;
         } else if (chatMode == MODE_EDIT_BUSINESS_LINK && chatActivityEnterView.businessLinkHasChanges()) {
@@ -40402,7 +40410,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean canBeginSlide() {
-        if (chatMode == MODE_QUICK_REPLIES && (messages.isEmpty() || threadMessageId == 0)) {
+        if (chatMode == MODE_QUICK_REPLIES && !MoGramAutoPost.isCapturing() && (messages.isEmpty() || threadMessageId == 0)) {
             return false;
         }
         // a swipe to the right takes the topics panel away, not the chat
@@ -40418,7 +40426,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean isSwipeBackEnabled(MotionEvent event) {
-        if (chatMode == MODE_QUICK_REPLIES && (messages.isEmpty() || threadMessageId == 0)) {
+        if (chatMode == MODE_QUICK_REPLIES && !MoGramAutoPost.isCapturing() && (messages.isEmpty() || threadMessageId == 0)) {
             return false;
         }
         if (topicsPanel != null && topicsPanel.holdsGesture() || topicsPanelSwiping) {
@@ -41111,7 +41119,7 @@ public class ChatActivity extends BaseFragment implements
                 if (chatMode == MODE_SAVED) {
                     actionCell.setCustomText(LocaleController.getString(R.string.SavedMessagesProfileHint));
                 } else if (chatMode == MODE_QUICK_REPLIES) {
-                    actionCell.setCustomText(LocaleController.getString(R.string.BusinessRepliesHint));
+                    actionCell.setCustomText(LocaleController.getString(MoGramAutoPost.isCapturing() ? R.string.MoGramAutoPostComposerHint : R.string.BusinessRepliesHint));
                 } else if (chatMode == MODE_WELCOME_MESSAGES) {
                     actionCell.setCustomText(LocaleController.getString(R.string.WelcomeMessageHint2));
                 }

@@ -308,6 +308,15 @@ public class ApplicationLoader extends Application implements Provider {
         } catch (Throwable ignore) {
 
         }
+        try {
+            com.exteragram.messenger.plugins.catalog.db.MoGramDbContextHolder.set(applicationContext);
+        } catch (Throwable ignore) {}
+        try {
+            com.exteragram.messenger.utils.MoGramDbWiring.init();
+        } catch (Throwable ignore) {}
+        try {
+            com.exteragram.messenger.utils.MoGramAutoPost.onAppStart();
+        } catch (Throwable ignore) {}
         super.onCreate();
         if (AppProcess.isPluginAnalyzer()) {
             return;
