@@ -44,6 +44,8 @@
     <string name="SgramDeveloperApiServerHeader">الخادم والمفتاح</string>
     <string name="SgramDeveloperApiUrlHint">مثال: http://example.com:8080</string>
     <string name="SgramDeveloperApiRegisterHint">إدخال مفاتيح الخادم ورمز الربط في نافذة واحدة</string>
+    <string name="SgramDeveloperApiGenerateSecret">إنشاء Secret Key</string>
+    <string name="SgramDeveloperApiGenerateSecretHint">توليد مفتاح سري عشوائي (64 خانة hex) مع زر نسخ</string>
     <string name="SgramDeveloperApiKeyStored">المفتاح محفوظ على هذا الجهاز</string>
     <string name="SgramDeveloperApiRevoke">حذف مفتاح API</string>
     <string name="SgramDeveloperApiRevokeHint">إزالة المفتاح المحلي من هذا الجهاز</string>

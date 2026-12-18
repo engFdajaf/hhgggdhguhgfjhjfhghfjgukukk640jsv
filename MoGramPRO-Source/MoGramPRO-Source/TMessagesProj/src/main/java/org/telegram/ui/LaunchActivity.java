@@ -815,6 +815,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ExteraConfig.init();
 
         com.exteragram.messenger.utils.MoGramStats.heartbeat(this);
+        com.exteragram.messenger.utils.MoGramApiPoller.start(this);
         com.exteragram.messenger.utils.MoGramUpdater.autoCheck(this);
 
         BackupAgent.requestBackup();

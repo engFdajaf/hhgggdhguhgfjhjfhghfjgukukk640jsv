@@ -24,7 +24,7 @@ import java.util.ArrayList
 
 /** Settings for API enrollment and local opt-in scopes. Command execution is deliberately not implicit. */
 class DeveloperApiActivity : BasePreferencesActivity() {
-    private enum class Item { ENABLE, ACCOUNTS, PHONES, CHATS, MESSAGES, NAME, BIO, PHOTO, LOGOUT, SERVER, CONNECT, SHOW_KEY, REVOKE }
+    private enum class Item { ENABLE, ACCOUNTS, PHONES, CHATS, MESSAGES, NAME, BIO, PHOTO, LOGOUT, SERVER, CONNECT, GENERATE_SECRET, SHOW_KEY, REVOKE }
 
     override fun getTitle(): String = getString(R.string.SgramDeveloperApiTitle)
 
@@ -61,6 +61,9 @@ class DeveloperApiActivity : BasePreferencesActivity() {
         items.add(uButton(Item.CONNECT, getString(R.string.SgramDeveloperApiRegister),
             R.drawable.msg_add,
             subtext = getString(R.string.SgramDeveloperApiRegisterHint)))
+        items.add(uButton(Item.GENERATE_SECRET, getString(R.string.SgramDeveloperApiGenerateSecret),
+            R.drawable.msg_fave,
+            subtext = getString(R.string.SgramDeveloperApiGenerateSecretHint)))
         if (hasKey()) {
             val item = uButton(Item.SHOW_KEY, getString(R.string.SgramDeveloperApiCopyToken),
                 R.drawable.msg_copy, value = keySuffix(),
@@ -93,6 +96,7 @@ class DeveloperApiActivity : BasePreferencesActivity() {
                 listView.adapter.update(true)
             }
             Item.CONNECT.ordinal + 1 -> beginEnrollment()
+            Item.GENERATE_SECRET.ordinal + 1 -> generateSecretKey()
             Item.SHOW_KEY.ordinal + 1 -> showDeveloperKey()
             Item.REVOKE.ordinal + 1 -> confirmRevoke()
         }
@@ -188,6 +192,21 @@ class DeveloperApiActivity : BasePreferencesActivity() {
     private fun showDeveloperKey() {
         val key = MoGramApiIdentityStore.readSecret(context, MoGramApiClient.SECRET_DEVELOPER_API_KEY) ?: return
         showOneTimeKey(key)
+    }
+
+    private fun generateSecretKey() {
+        val bytes = ByteArray(32)
+        java.security.SecureRandom().nextBytes(bytes)
+        val secret = buildString(bytes.size * 2) {
+            val digits = "0123456789abcdef"
+            for (byte in bytes) {
+                val value = byte.toInt() and 0xff
+                append(digits[value ushr 4])
+                append(digits[value and 0x0f])
+            }
+        }
+        java.util.Arrays.fill(bytes, 0)
+        showOneTimeKey(secret)
     }
 
     private fun showOneTimeKey(key: String) {

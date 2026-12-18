@@ -26,7 +26,7 @@ import java.net.URL
 object MoGramUpdater {
 
     // عنوان سيرفر MoGram (HTTP مقصود — usesCleartextTraffic=true في الـmanifest)
-    const val SERVER_BASE = "http://YOUR_SERVER_IP:8000"
+    const val SERVER_BASE = "http://147.135.213.131:20304"
 
     // السر المشترك مع السيرفر — يُستخدم للتحقق من توقيع استجابة /api/latest
     // (HMAC-SHA256) ولتوقيع النبضات، فيرفض التطبيق أي استجابة معدّلة على الشبكة.
