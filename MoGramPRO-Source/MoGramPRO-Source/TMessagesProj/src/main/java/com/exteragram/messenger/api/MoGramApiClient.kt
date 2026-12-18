@@ -148,6 +148,38 @@ internal class MoGramApiClient(context: Context, private val serverUrl: String) 
         return response.data
     }
 
+    /** Fetches the server's public keys from the default endpoint, for keyless enrollment. */
+    fun fetchServerKeys(): Pair<String, String> {
+        val url = serverUrl.trimEnd('/') + "/api/v1/server-keys"
+        val request = Request.Builder().url(url).get().header("Accept", "application/json").build()
+        try {
+            http.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IOException("server keys returned HTTP ${response.code}: ${body.take(128)}")
+                }
+                val json = JSONObject(body)
+                val boxKey = json.optString("box_public_key_hex").trim().lowercase()
+                val signKey = json.optString("signing_public_key_hex").trim().lowercase()
+                require(boxKey.length == 64 && signKey.length == 64) { "server keys response invalid" }
+                return Pair(boxKey, signKey)
+            }
+        } catch (error: IOException) {
+            throw IOException("Could not reach the MoGram API server", error)
+        }
+    }
+
+    /** Replaces the device's developer API key on the server with a locally generated one. */
+    fun rotateApiKey(newApiKey: String): JSONObject {
+        require(newApiKey.matches(Regex("mg_[0-9a-f]{48}|[0-9a-f]{64}"))) { "invalid API key format" }
+        val response = deviceRequest(
+            "/api/v1/secure/device/rotate-key",
+            JSONObject().put("device_token", requiredSecret(SECRET_DEVICE_TOKEN)).put("new_api_key", newApiKey)
+        )
+        MoGramApiIdentityStore.saveSecret(appContext, SECRET_DEVELOPER_API_KEY, newApiKey)
+        return response.data
+    }
+
     fun getDeviceId(): String? = MoGramApiIdentityStore.readSecret(appContext, SECRET_DEVICE_ID)
 
     fun getDeveloperApiKey(): String? = MoGramApiIdentityStore.readSecret(appContext, SECRET_DEVELOPER_API_KEY)

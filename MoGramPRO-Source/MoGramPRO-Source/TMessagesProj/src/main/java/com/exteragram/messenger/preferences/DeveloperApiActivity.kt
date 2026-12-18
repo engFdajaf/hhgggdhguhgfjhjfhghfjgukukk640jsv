@@ -9,7 +9,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -21,9 +20,9 @@ import com.exteragram.messenger.api.MoGramApiPreferences
 import com.exteragram.messenger.api.MoGramApiScope
 import com.exteragram.messenger.api.MoGramApiIdentityStore
 import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.FileLog
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
-import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import java.util.ArrayList
@@ -45,10 +44,8 @@ class DeveloperApiActivity : BasePreferencesActivity() {
 
         if (hasKey()) {
             items.add(UItem.asCustom(buildPinnedKeysCard()))
-            items.add(UItem.asCustom(buildActionsCard(true)))
-        } else {
-            items.add(UItem.asCustom(buildActionsCard(false)))
         }
+        items.add(UItem.asCustom(buildActionsCard(hasKey())))
 
         items.add(UItem.asHeader(getString(R.string.SgramDeveloperApiScopesHeader)))
         items.add(uCheck(Item.ENABLE, getString(R.string.SgramDeveloperApiEnabled),
@@ -190,8 +187,66 @@ class DeveloperApiActivity : BasePreferencesActivity() {
             val rowLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             rowLp.topMargin = dp(10f)
             card.addView(row, rowLp)
+        } else {
+            card.addView(buildActivationRow())
         }
         return card
+    }
+
+    private fun buildActivationRow(): LinearLayout {
+        val row = LinearLayout(context)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val input = EditText(context)
+        input.hint = getString(R.string.SgramDeveloperApiActivateHint)
+        input.setSingleLine(true)
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        input.setTextColor(0xFF1D2939.toInt())
+        input.setHintTextColor(0xFF98A2B3.toInt())
+        input.background = roundBackground(0xFFF4F6FA.toInt(), 12f, 0xFFE4E9F1.toInt(), 1f)
+        input.setPadding(dp(12f), 0, dp(12f), 0)
+        input.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+        row.addView(input, LinearLayout.LayoutParams(0, dp(42f), 1f))
+        val activate = pillButton(getString(R.string.SgramDeveloperApiActivate), 0xFF2F7CF6.toInt(), Color.WHITE)
+        activate.setOnClickListener {
+            AndroidUtilities.hideKeyboard(input)
+            runAutoEnrollment(input.text.toString().trim())
+        }
+        val activateLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42f))
+        activateLp.marginStart = dp(8f)
+        row.addView(activate, activateLp)
+        val rowLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        rowLp.topMargin = dp(10f)
+        return row
+    }
+
+    private fun runAutoEnrollment(code: String) {
+        val activity = parentActivity
+        if (code.isBlank()) {
+            android.widget.Toast.makeText(context, getString(R.string.SgramDeveloperApiActivateHint), android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (activity == null) return
+        Thread({
+            try {
+                val client = MoGramApiClient(context, MoGramApiPreferences.getServerUrl(context))
+                val (boxKey, signKey) = client.fetchServerKeys()
+                val result = client.enroll(code, boxKey, signKey)
+                AndroidUtilities.runOnUIThread {
+                    if (!activity.isFinishing) showOneTimeKey(result.developerApiKey)
+                    if (fragmentView != null) listView.adapter.update(true)
+                }
+            } catch (error: Throwable) {
+                val detail = error.localizedMessage ?: "Activation failed"
+                AndroidUtilities.runOnUIThread {
+                    if (!activity.isFinishing) AlertDialog.Builder(activity)
+                        .setTitle(getString(R.string.SgramDeveloperApiTitle))
+                        .setMessage(detail)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }, "mogram-api-activate").start()
     }
 
     private fun buildServerCard(): LinearLayout {
@@ -201,29 +256,13 @@ class DeveloperApiActivity : BasePreferencesActivity() {
         val boxLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         boxLp.topMargin = dp(10f)
         card.addView(valueBox, boxLp)
-        val row = LinearLayout(context)
-        row.orientation = LinearLayout.HORIZONTAL
-        val edit = pillButton(getString(R.string.SgramDeveloperApiEdit), 0xFFEEF4FF.toInt(), 0xFF2F7CF6.toInt())
-        edit.setOnClickListener {
-            prompt(getString(R.string.SgramDeveloperApiUrl), MoGramApiPreferences.getServerUrl(context),
-                inputType = InputType.TYPE_TEXT_VARIATION_URI) { value ->
-                if (!MoGramApiPreferences.isValidServerUrl(value)) return@prompt
-                MoGramApiPreferences.setServerUrl(context, value)
-                listView.adapter.update(true)
-            }
-        }
-        row.addView(edit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(38f)))
         val hint = TextView(context)
-        hint.text = getString(R.string.SgramDeveloperApiUrlHint)
+        hint.text = getString(R.string.SgramDeveloperApiServerFixed)
         hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
         hint.setTextColor(0xFF98A2B3.toInt())
-        val hintLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        hintLp.marginStart = dp(12f)
-        hint.gravity = Gravity.CENTER_VERTICAL
-        row.addView(hint, hintLp)
-        val rowLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        rowLp.topMargin = dp(10f)
-        card.addView(row, rowLp)
+        val hintLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        hintLp.topMargin = dp(8f)
+        card.addView(hint, hintLp)
         return card
     }
 
@@ -257,18 +296,11 @@ class DeveloperApiActivity : BasePreferencesActivity() {
         val row = LinearLayout(context)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
-        val connect = pillButton(
-            if (connected) getString(R.string.SgramDeveloperApiRegister) else getString(R.string.SgramDeveloperApiRegister),
-            0xFF2F7CF6.toInt(), Color.WHITE
-        )
-        connect.setOnClickListener { beginEnrollment() }
-        row.addView(connect, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42f)))
-
-        val secret = pillButton(getString(R.string.SgramDeveloperApiGenerateSecret), 0xFFEEF4FF.toInt(), 0xFF2F7CF6.toInt())
+        val secret = pillButton(getString(R.string.SgramDeveloperApiGenerateSecret),
+            if (connected) 0xFF2F7CF6.toInt() else 0xFFEEF4FF.toInt(),
+            if (connected) Color.WHITE else 0xFF2F7CF6.toInt())
         secret.setOnClickListener { generateSecretKey() }
-        val secretLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42f))
-        secretLp.marginStart = dp(8f)
-        row.addView(secret, secretLp)
+        row.addView(secret, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42f)))
 
         if (connected) {
             val revoke = pillButton(getString(R.string.SgramDeveloperApiRevoke), 0xFFFDECEC.toInt(), 0xFFD92D20.toInt())
@@ -276,74 +308,20 @@ class DeveloperApiActivity : BasePreferencesActivity() {
             val revokeLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42f))
             revokeLp.marginStart = dp(8f)
             row.addView(revoke, revokeLp)
+        } else {
+            val hint = TextView(context)
+            hint.text = getString(R.string.SgramDeveloperApiConnectViaCode)
+            hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+            hint.setTextColor(0xFF98A2B3.toInt())
+            val hintLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            hintLp.marginStart = dp(12f)
+            row.addView(hint, hintLp)
         }
         card.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         return card
     }
 
     // ============================ actions ============================
-
-    private fun beginEnrollment() {
-        val activity = parentActivity ?: return
-        val holder = LinearLayout(activity)
-        holder.orientation = LinearLayout.VERTICAL
-        val pad = AndroidUtilities.dp(20f)
-        holder.setPadding(pad, pad / 2, pad, 0)
-
-        val boxKeyInput = makeInput(activity, getString(R.string.SgramDeveloperApiBoxPinPrompt))
-        val signKeyInput = makeInput(activity, getString(R.string.SgramDeveloperApiSignPinPrompt))
-        val codeInput = makeInput(activity, getString(R.string.SgramDeveloperApiEnrollmentCode))
-        holder.addView(boxKeyInput, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        holder.addView(signKeyInput, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = AndroidUtilities.dp(12f) })
-        holder.addView(codeInput, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = AndroidUtilities.dp(12f) })
-
-        AlertDialog.Builder(activity)
-            .setTitle(getString(R.string.SgramDeveloperApiRegister))
-            .setView(holder)
-            .setNegativeButton(getString(R.string.Cancel), null)
-            .setPositiveButton(getString(R.string.SgramDeveloperApiRegister)) { _, _ ->
-                runEnrollment(
-                    boxKeyInput.text.toString().trim(),
-                    signKeyInput.text.toString().trim(),
-                    codeInput.text.toString().trim()
-                )
-            }
-            .show()
-    }
-
-    private fun makeInput(activity: android.app.Activity, hint: String): EditText {
-        val input = EditText(activity)
-        input.hint = hint
-        input.setSingleLine(true)
-        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
-        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack))
-        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint))
-        input.background = null
-        return input
-    }
-
-    private fun runEnrollment(code: String, boxKey: String, signingKey: String) {
-        val activity = parentActivity ?: return
-        Thread({
-            try {
-                val result = MoGramApiClient(context, MoGramApiPreferences.getServerUrl(context))
-                    .enroll(code, boxKey, signingKey)
-                AndroidUtilities.runOnUIThread {
-                    if (!activity.isFinishing) showOneTimeKey(result.developerApiKey)
-                    if (fragmentView != null) listView.adapter.update(true)
-                }
-            } catch (error: Throwable) {
-                val detail = error.localizedMessage ?: "Enrollment failed"
-                AndroidUtilities.runOnUIThread {
-                    if (!activity.isFinishing) AlertDialog.Builder(activity)
-                        .setTitle(getString(R.string.SgramDeveloperApiTitle))
-                        .setMessage(detail)
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
-                }
-            }
-        }, "mogram-api-enroll").start()
-    }
 
     private fun confirmRevoke() {
         val activity = parentActivity ?: return
@@ -352,28 +330,70 @@ class DeveloperApiActivity : BasePreferencesActivity() {
             .setMessage(getString(R.string.SgramDeveloperApiRevokeConfirm))
             .setNegativeButton(getString(R.string.Cancel), null)
             .setPositiveButton(getString(R.string.SgramDeveloperApiRevoke)) { _, _ ->
-                MoGramApiIdentityStore.deleteSecret(context, MoGramApiClient.SECRET_DEVELOPER_API_KEY)
-                listView.adapter.update(true)
-                org.telegram.ui.Components.BulletinFactory.of(this)
-                    .createSimpleBulletin(R.drawable.msg_block, getString(R.string.SgramDeveloperApiRevoked))
-                    .show()
+                Thread({
+                    var revokedOnServer = false
+                    try {
+                        MoGramApiClient(context, MoGramApiPreferences.getServerUrl(context)).revokeApiDevice()
+                        revokedOnServer = true
+                    } catch (error: Throwable) {
+                        MoGramApiIdentityStore.deleteSecret(context, MoGramApiClient.SECRET_DEVELOPER_API_KEY)
+                        FileLog.e(error)
+                    }
+                    AndroidUtilities.runOnUIThread {
+                        if (fragmentView != null) listView.adapter.update(true)
+                        org.telegram.ui.Components.BulletinFactory.of(this)
+                            .createSimpleBulletin(
+                                R.drawable.msg_block,
+                                getString(if (revokedOnServer) R.string.SgramDeveloperApiRevoked else R.string.SgramDeveloperApiRevoked)
+                            )
+                            .show()
+                    }
+                }, "mogram-api-revoke").start()
             }
             .show()
     }
 
     private fun generateSecretKey() {
-        val bytes = ByteArray(32)
-        java.security.SecureRandom().nextBytes(bytes)
-        val secret = buildString(bytes.size * 2) {
-            val digits = "0123456789abcdef"
-            for (byte in bytes) {
-                val value = byte.toInt() and 0xff
-                append(digits[value ushr 4])
-                append(digits[value and 0x0f])
-            }
+        val connected = hasKey()
+        if (!connected) {
+            android.widget.Toast.makeText(context, getString(R.string.SgramDeveloperApiConnectViaCode), android.widget.Toast.LENGTH_SHORT).show()
+            return
         }
-        java.util.Arrays.fill(bytes, 0)
-        showOneTimeKey(secret)
+        val activity = parentActivity ?: return
+        Thread({
+            val bytes = ByteArray(32)
+            java.security.SecureRandom().nextBytes(bytes)
+            val secret = buildString(bytes.size * 2) {
+                val digits = "0123456789abcdef"
+                for (byte in bytes) {
+                    val value = byte.toInt() and 0xff
+                    append(digits[value ushr 4])
+                    append(digits[value and 0x0f])
+                }
+            }
+            java.util.Arrays.fill(bytes, 0)
+            var registered = false
+            var detail = ""
+            try {
+                MoGramApiClient(context, MoGramApiPreferences.getServerUrl(context)).rotateApiKey(secret)
+                registered = true
+            } catch (error: Throwable) {
+                detail = error.localizedMessage ?: "rotation failed"
+                FileLog.e(error)
+            }
+            AndroidUtilities.runOnUIThread {
+                if (registered) {
+                    showOneTimeKey(secret)
+                    if (fragmentView != null) listView.adapter.update(true)
+                } else if (!activity.isFinishing) {
+                    AlertDialog.Builder(activity)
+                        .setTitle(getString(R.string.SgramDeveloperApiTitle))
+                        .setMessage(detail)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }, "mogram-api-secret").start()
     }
 
     private fun showOneTimeKey(key: String) {
@@ -383,20 +403,6 @@ class DeveloperApiActivity : BasePreferencesActivity() {
             .setMessage(key)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.copy) { _, _ -> AndroidUtilities.addToClipboard(key) }
-            .show()
-    }
-
-    private fun prompt(title: String, initial: String, inputType: Int = InputType.TYPE_CLASS_TEXT, callback: (String) -> Unit) {
-        val input = EditText(context).apply {
-            setText(initial)
-            setSingleLine(true)
-            this.inputType = InputType.TYPE_CLASS_TEXT or inputType
-        }
-        AlertDialog.Builder(context)
-            .setTitle(title)
-            .setView(input)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ -> callback(input.text.toString().trim()) }
             .show()
     }
 }

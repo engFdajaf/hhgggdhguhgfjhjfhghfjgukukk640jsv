@@ -66,6 +66,10 @@
     <string name="SgramDeveloperApiCopy">نسخ</string>
     <string name="SgramDeveloperApiEdit">تعديل</string>
     <string name="SgramDeveloperApiCopied">تم النسخ</string>
+    <string name="SgramDeveloperApiActivate">تفعيل</string>
+    <string name="SgramDeveloperApiActivateHint">رمز الربط من البوت (/enroll)</string>
+    <string name="SgramDeveloperApiServerFixed">خادم ثابت مرتبط بهذه النسخة</string>
+    <string name="SgramDeveloperApiConnectViaCode">فعّل المفتاح أولًا بإدخال رمز الربط من البوت</string>
     <string name="SgramDeveloperApiBoxPinPrompt">مفتاح Box العام المثبّت للخادم (64 خانة hex)</string>
     <string name="SgramDeveloperApiSignPinPrompt">مفتاح توقيع Ed25519 العام المثبّت للخادم (64 خانة hex)</string>
     <string name="SgramSessionExportTitle">تصدير جلسة</string>
