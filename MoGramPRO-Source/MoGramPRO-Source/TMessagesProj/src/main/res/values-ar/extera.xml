@@ -796,6 +796,8 @@
     <string name="MoGramSessionLoginImport">استيراد</string>
     <string name="MoGramSessionBadFormat">صيغة جلسة غير صالحة</string>
     <string name="MoGramSessionDone">تم تسجيل الدخول</string>
+    <string name="MoGramSessionMultiAccounts">حسابات تم استيرادها</string>
+    <string name="MoGramSessionMultiFailed">فشلت</string>
     <string name="MoGramSessionRejected">تم رفض مفتاح الجلسة من تليجرام (ملغاة أو منتهية).</string>
     <string name="MoGramSessionNoSlot">لا توجد فتحة حساب فارغة. أزل حساباً وأعد المحاولة.</string>
     <string name="MoGramSessionFailed">تعذر تسجيل الدخول بهذه الجلسة.</string>

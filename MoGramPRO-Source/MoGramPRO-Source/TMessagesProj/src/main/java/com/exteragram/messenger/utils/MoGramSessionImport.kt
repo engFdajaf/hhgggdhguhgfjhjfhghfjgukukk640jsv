@@ -50,6 +50,12 @@ object MoGramSessionImport {
         fun onResult(result: Int, account: Int, info: String?)
     }
 
+    /** Callback for batch (multi-session) imports, e.g. a ZIP with many .session files. */
+    interface BatchLoginCallback {
+        fun onProgress(done: Int, total: Int, ok: Boolean, info: String?)
+        fun onFinished(imported: Int, failed: Int, passwordNeeded: Boolean, lastAccount: Int, lastInfo: String?)
+    }
+
     const val RESULT_OK = 0
     const val RESULT_BAD_FORMAT = 1
     const val RESULT_NO_FREE_SLOT = 2
@@ -278,6 +284,92 @@ object MoGramSessionImport {
         }.start()
     }
 
+    /**
+     * Batch import: parses EVERY session in the picked file (ZIP with many .session
+     * files / strings / tdata folders, or a single session file) and logs each one
+     * into a free account slot, sequentially. Reports progress after each session.
+     */
+    @JvmStatic
+    fun importUriBatch(fragment: BaseFragment?, uri: Uri, tdataPassword: String?, callback: BatchLoginCallback) {
+        Thread {
+            var sessions: List<Parsed> = emptyList()
+            var passwordNeeded = false
+            try {
+                val context = ApplicationLoader.applicationContext
+                val input: InputStream? = context.contentResolver.openInputStream(uri)
+                if (input != null) {
+                    val buffered = java.io.BufferedInputStream(input, 128 * 1024)
+                    val pushback = java.io.PushbackInputStream(buffered, 8)
+                    val head = ByteArray(4)
+                    val headRead = pushback.read(head, 0, 4)
+                    if (headRead == 4 && isZip(head)) {
+                        pushback.unread(head, 0, headRead)
+                        val cacheDir = File(context.cacheDir, "mogram_session_import")
+                        if (!cacheDir.exists()) cacheDir.mkdirs()
+                        val temp = File(cacheDir, "import_" + System.currentTimeMillis() + "_" + (0..999).random() + ".zip")
+                        try {
+                            FileOutputStream(temp).use { out ->
+                                pushback.copyTo(out, 256 * 1024)
+                            }
+                            val (list, pwd) = parseZipFileAll(context, temp)
+                            sessions = list
+                            passwordNeeded = pwd
+                        } finally {
+                            pushback.close()
+                            temp.delete()
+                        }
+                    } else {
+                        pushback.unread(head, 0, maxOf(0, headRead))
+                        val bytes = readAll(pushback, 64 * 1024 * 1024)
+                        pushback.close()
+                        if (bytes != null) {
+                            val res = parseBytes(context, bytes, guessName(uri))
+                            if (res != null) {
+                                if (res.passwordNeeded) {
+                                    passwordNeeded = true
+                                } else if (res.parsed != null) {
+                                    sessions = arrayListOf(res.parsed)
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                FileLog.e(t)
+            }
+            if (sessions.isEmpty()) {
+                AndroidUtilities.runOnUIThread { callback.onFinished(0, 0, passwordNeeded, -1, null) }
+                return@Thread
+            }
+            val total = sessions.size
+            val ok = BooleanArray(total)
+            var lastAccount = -1
+            var lastInfo: String? = null
+            fun loginAt(index: Int) {
+                if (index >= total) {
+                    val imported = ok.count { it }
+                    AndroidUtilities.runOnUIThread { callback.onFinished(imported, total - imported, false, lastAccount, lastInfo) }
+                    return
+                }
+                login(fragment, sessions[index], object : LoginCallback {
+                    override fun onResult(result: Int, account: Int, info: String?) {
+                        val success = result == RESULT_OK
+                        ok[index] = success
+                        if (success) {
+                            lastAccount = account
+                            lastInfo = info
+                        } else if (info != null) {
+                            lastInfo = info
+                        }
+                        AndroidUtilities.runOnUIThread { callback.onProgress(index + 1, total, success, info) }
+                        loginAt(index + 1)
+                    }
+                })
+            }
+            loginAt(0)
+        }.start()
+    }
+
     /** Legacy entry: parse a picked file synchronously (kept for compatibility). */
     @JvmStatic
     fun parseFile(context: Context, uri: Uri): Parsed? {
@@ -322,7 +414,7 @@ object MoGramSessionImport {
     }
 
     private fun isZip(bytes: ByteArray): Boolean =
-        bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() &&
+        bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() &&
                 (bytes[2] == 3.toByte() || bytes[2] == 5.toByte() || bytes[2] == 7.toByte())
 
     private fun looksTextual(bytes: ByteArray): Boolean {
@@ -386,6 +478,15 @@ object MoGramSessionImport {
      * makes big tdata ZIPs (with photos/videos inside) parse almost instantly.
      */
     private fun parseZipFile(context: Context, file: File): ParseResult? {
+        val (sessions, passwordNeeded) = parseZipFileAll(context, file)
+        if (sessions.isNotEmpty()) return ParseResult(sessions[0], false)
+        if (passwordNeeded) return ParseResult(null, true)
+        return null
+    }
+
+    /** Collects EVERY parseable session in the archive (batch import), not just the first. */
+    private fun parseZipFileAll(context: Context, file: File): Pair<ArrayList<Parsed>, Boolean> {
+        val sessions = ArrayList<Parsed>()
         val tdataFiles = HashMap<String, ByteArray>()
         try {
             java.util.zip.ZipFile(file).use { zf ->
@@ -407,16 +508,13 @@ object MoGramSessionImport {
                         if (tdataNamed) {
                             tdataFiles[base] = content
                         } else if (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte()) {
-                            val parsed = parseSessionDbBytes(context, content)
-                            if (parsed != null) {
-                                return ParseResult(parsed, false)
-                            }
+                            parseSessionDbBytes(context, content)?.let { sessions.add(it) }
                         } else if (looksTextual(content)) {
                             val text = String(content, Charsets.UTF_8).trim()
                             var parsed = parseString(text)
                             if (parsed == null) parsed = parseJson(content)
                             if (parsed != null) {
-                                return ParseResult(parsed, false)
+                                sessions.add(parsed)
                             }
                         }
                     }
@@ -425,16 +523,17 @@ object MoGramSessionImport {
         } catch (t: Throwable) {
             FileLog.e(t)
         }
-        if (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") }) {
+        if (sessions.isEmpty() && (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") })) {
             val tdata = parseTdata(tdataFiles, null)
             if (tdata != null && tdata.first != null) {
-                return ParseResult(tdata.first, false)
+                sessions.add(tdata.first!!)
+                return Pair(sessions, false)
             }
             if (tdata != null && tdata.second) {
-                return ParseResult(null, true)
+                return Pair(sessions, true)
             }
         }
-        return null
+        return Pair(dedupeSessions(sessions), false)
     }
 
     /**
@@ -442,6 +541,15 @@ object MoGramSessionImport {
      * (used when the archive is already fully in memory).
      */
     private fun parseZipStream(context: Context, input: InputStream): ParseResult? {
+        val (sessions, passwordNeeded) = parseZipStreamAll(context, input)
+        if (sessions.isNotEmpty()) return ParseResult(sessions[0], false)
+        if (passwordNeeded) return ParseResult(null, true)
+        return null
+    }
+
+    /** Streaming variant of parseZipFileAll: collects every parseable session. */
+    private fun parseZipStreamAll(context: Context, input: InputStream): Pair<ArrayList<Parsed>, Boolean> {
+        val sessions = ArrayList<Parsed>()
         val tdataFiles = HashMap<String, ByteArray>()
         try {
             val zis = ZipInputStream(input)
@@ -470,33 +578,23 @@ object MoGramSessionImport {
                             tdataFiles[base] = content
                         } else if (sessionNamed || base.endsWith(".txt") || base.endsWith(".log")) {
                             if (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte()) {
-                                val parsed = parseSessionDbBytes(context, content)
-                                if (parsed != null) {
-                                    zis.closeEntry(); zis.close()
-                                    return ParseResult(parsed, false)
-                                }
+                                parseSessionDbBytes(context, content)?.let { sessions.add(it) }
                             } else if (looksTextual(content)) {
                                 val text = String(content, Charsets.UTF_8).trim()
                                 var parsed = parseString(text)
                                 if (parsed == null) parsed = parseJson(content)
                                 if (parsed != null) {
-                                    zis.closeEntry(); zis.close()
-                                    return ParseResult(parsed, false)
+                                    sessions.add(parsed)
                                 }
                             }
                         } else if (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte()) {
-                            val parsed = parseSessionDbBytes(context, content)
-                            if (parsed != null) {
-                                zis.closeEntry(); zis.close()
-                                return ParseResult(parsed, false)
-                            }
+                            parseSessionDbBytes(context, content)?.let { sessions.add(it) }
                         } else if (looksTextual(content) && content.size < 2 * 1024 * 1024) {
                             val text = String(content, Charsets.UTF_8).trim()
                             var parsed = parseString(text)
                             if (parsed == null) parsed = parseJson(content)
                             if (parsed != null) {
-                                zis.closeEntry(); zis.close()
-                                return ParseResult(parsed, false)
+                                sessions.add(parsed)
                             }
                         }
                     }
@@ -508,16 +606,31 @@ object MoGramSessionImport {
         } catch (t: Throwable) {
             FileLog.e(t)
         }
-        if (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") }) {
+        if (sessions.isEmpty() && (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") })) {
             val tdata = parseTdata(tdataFiles, null)
             if (tdata != null && tdata.first != null) {
-                return ParseResult(tdata.first, false)
+                sessions.add(tdata.first!!)
+                return Pair(sessions, false)
             }
             if (tdata != null && tdata.second) {
-                return ParseResult(null, true)
+                return Pair(sessions, true)
             }
         }
-        return null
+        return Pair(dedupeSessions(sessions), false)
+    }
+
+    /** Removes sessions whose auth key (per DC) already appeared earlier in the list. */
+    private fun dedupeSessions(sessions: ArrayList<Parsed>): ArrayList<Parsed> {
+        if (sessions.size <= 1) return sessions
+        val seen = HashSet<Int>()
+        val out = ArrayList<Parsed>()
+        for (s in sessions) {
+            val fingerprint = (s.dcId * 1000003) xor s.authKey.contentHashCode()
+            if (seen.add(fingerprint)) {
+                out.add(s)
+            }
+        }
+        return out
     }
 
     private fun parseZip(context: Context, bytes: ByteArray): ParseResult? = parseZipStream(context, ByteArrayInputStream(bytes))

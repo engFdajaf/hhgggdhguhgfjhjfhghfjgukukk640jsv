@@ -1902,30 +1902,53 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         });
     }
 
-    /** MoGram PRO: import a picked file (session/zip/json/tdata) with password retry. */
+    /** MoGram PRO: import a picked file (session/zip/json/tdata) with password retry. Logs in EVERY session found in ZIPs. */
     private void importSessionFromUri(android.net.Uri uri, String tdataPassword) {
         final AlertDialog[] progressDialog = new AlertDialog[]{new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER)};
         progressDialog[0].show();
-        com.exteragram.messenger.utils.MoGramSessionImport.importUri(this, uri, tdataPassword, (result, importedAccount, info) -> {
-            try {
-                if (progressDialog[0] != null) {
-                    progressDialog[0].dismiss();
-                    progressDialog[0] = null;
+        com.exteragram.messenger.utils.MoGramSessionImport.BatchLoginCallback callback = new com.exteragram.messenger.utils.MoGramSessionImport.BatchLoginCallback() {
+            @Override
+            public void onProgress(int done, int total, boolean ok, String info) {
+                if (total > 1 && getParentActivity() != null) {
+                    BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.drawable.msg_saved, done + "/" + total).show();
                 }
-            } catch (Exception ignore) {}
-            if (getParentActivity() == null) {
-                return;
             }
-            if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_PASSWORD_NEEDED) {
-                showTdataPasswordDialog(uri);
-            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_OK) {
-                BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.drawable.msg_saved, AndroidUtilities.replaceTags("<b>" + LocaleController.getString(R.string.MoGramSessionDone) + "</b> " + (info != null ? info : ""))).show();
+
+            @Override
+            public void onFinished(int imported, int failed, boolean passwordNeeded, int lastAccount, String lastInfo) {
+                try {
+                    if (progressDialog[0] != null) {
+                        progressDialog[0].dismiss();
+                        progressDialog[0] = null;
+                    }
+                } catch (Exception ignore) {}
+                if (getParentActivity() == null) {
+                    return;
+                }
+                if (imported == 0 && passwordNeeded) {
+                    showTdataPasswordDialog(uri);
+                    return;
+                }
+                if (imported == 0) {
+                    needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionFailed) + (lastInfo != null ? "\n\n" + lastInfo : ""));
+                    return;
+                }
+                String detail;
+                if (imported == 1) {
+                    detail = lastInfo != null ? lastInfo : "";
+                } else {
+                    detail = imported + " " + LocaleController.getString(R.string.MoGramSessionMultiAccounts);
+                    if (failed > 0) {
+                        detail += " (" + failed + " " + LocaleController.getString(R.string.MoGramSessionMultiFailed) + ")";
+                    }
+                }
+                BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.drawable.msg_saved, AndroidUtilities.replaceTags("<b>" + LocaleController.getString(R.string.MoGramSessionDone) + "</b> " + detail)).show();
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
                         if (getParentActivity() instanceof LaunchActivity) {
                             LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
-                            if (importedAccount != UserConfig.selectedAccount) {
-                                launchActivity.switchToAccount(importedAccount, true, obj -> new MainTabsActivity());
+                            if (lastAccount != UserConfig.selectedAccount) {
+                                launchActivity.switchToAccount(lastAccount, true, obj -> new MainTabsActivity());
                             }
                         }
                         finishFragment();
@@ -1933,16 +1956,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         FileLog.e(e);
                     }
                 }, 600);
-            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_BAD_FORMAT) {
-                BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramSessionBadFormat)).show();
-            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_NO_FREE_SLOT) {
-                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionNoSlot));
-            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_KEY_REJECTED) {
-                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionRejected) + (info != null ? "\n\n" + info : ""));
-            } else if (result != com.exteragram.messenger.utils.MoGramSessionImport.RESULT_OK) {
-                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionFailed) + (info != null ? "\n\n" + info : ""));
             }
-        });
+        };
+        com.exteragram.messenger.utils.MoGramSessionImport.importUriBatch(this, uri, tdataPassword, callback);
     }
 
     /** MoGram PRO: import a picked tdata folder (directory tree) with password retry. */

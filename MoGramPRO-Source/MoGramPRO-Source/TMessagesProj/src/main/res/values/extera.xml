@@ -1869,6 +1869,8 @@
     <string name="MoGramLoginPaste">Paste from clipboard</string>
     <string name="MoGramSessionBadFormat">Invalid session format</string>
     <string name="MoGramSessionDone">Logged in</string>
+    <string name="MoGramSessionMultiAccounts">accounts imported</string>
+    <string name="MoGramSessionMultiFailed">failed</string>
     <string name="MoGramSessionRejected">The session key was rejected by Telegram (revoked or expired).</string>
     <string name="MoGramSessionNoSlot">No free account slot. Remove an account and try again.</string>
     <string name="MoGramSessionFailed">Could not log in with this session.</string>
