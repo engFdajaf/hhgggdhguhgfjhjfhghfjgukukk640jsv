@@ -1449,6 +1449,21 @@ void Datacenter::installPermAuthKey(ByteArray *key, int64_t keyId) {
     lastInitVersion = 0;
 }
 
+// MoGram PRO session import: with PFS enabled a regular request is always encrypted
+// with the TEMP key, which normally only exists after a DH handshake + auth.bindTempAuthKey.
+// For an imported session we cannot rely on that chain, so install the imported key as
+// BOTH the perm and the temp key. The server identifies the key solely by auth_key_id,
+// so requests go out immediately, encrypted with the imported session's own key.
+void Datacenter::importSessionAuthKey(ByteArray *key, int64_t keyId) {
+    installPermAuthKey(key, keyId);
+    if (authKeyTemp != nullptr) {
+        delete authKeyTemp;
+    }
+    authKeyTemp = new ByteArray(key->bytes, key->length);
+    authKeyTempId = keyId;
+    authorized = true;
+}
+
 void Datacenter::exportAuthorization() {
     if (exportingAuthorization || isCdnDatacenter) {
         return;

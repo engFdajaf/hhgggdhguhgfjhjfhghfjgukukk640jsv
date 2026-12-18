@@ -69,6 +69,7 @@ public:
     Connection *getTempConnection(bool create);
     Connection *getConnectionByType(uint32_t connectionType, bool create, int32_t allowPendingKey);
     void installPermAuthKey(ByteArray *key, int64_t keyId);
+    void importSessionAuthKey(ByteArray *key, int64_t keyId);
 
     static void aesIgeEncryption(uint8_t *buffer, uint8_t *key, uint8_t *iv, bool encrypt, bool changeIv, uint32_t length);
 

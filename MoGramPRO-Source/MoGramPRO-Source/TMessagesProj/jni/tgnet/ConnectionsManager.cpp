@@ -3688,7 +3688,7 @@ void ConnectionsManager::setDatacenterAuthKey(uint32_t datacenterId, ByteArray *
             datacenter = getDatacenterWithId(datacenterId);
         }
         if (datacenter != nullptr) {
-            datacenter->installPermAuthKey(authKey, authKeyId);
+            datacenter->importSessionAuthKey(authKey, authKeyId);
             saveConfig();
             updateDcSettings(datacenterId, false, false);
         } else {
