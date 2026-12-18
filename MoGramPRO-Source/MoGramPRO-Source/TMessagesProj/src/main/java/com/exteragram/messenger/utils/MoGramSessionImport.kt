@@ -1017,8 +1017,12 @@ object MoGramSessionImport {
         val req = TLRPC.TL_users_getUsers()
         req.id.add(TLRPC.TL_inputUserSelf())
         val answered = java.util.concurrent.atomic.AtomicBoolean(false)
-        // Send explicitly to the session's datacenter: no dependency on the
-        // moveToDatacenter switch having completed, no default-DC detour.
+        // Send explicitly to the session's datacenter. The account is NOT activated yet
+        // (native currentUserId == 0) and the DC is not marked "authorized", so without
+        // RequestFlagWithoutLogin the request would sit in waitingLoginRequests forever,
+        // and without RequestFlagEnableUnauthorized it would be parked waiting for an
+        // export/import authorization dance it doesn't need (the imported key IS the
+        // authorization). Same flags Telegram uses for its own pre-login requests.
         val requestToken = ConnectionsManager.getInstance(account).sendRequest(
             req,
             { response, error ->
@@ -1066,7 +1070,7 @@ object MoGramSessionImport {
             },
             null,
             null,
-            ConnectionsManager.RequestFlagFailOnServerErrors,
+            ConnectionsManager.RequestFlagFailOnServerErrors or ConnectionsManager.RequestFlagWithoutLogin or ConnectionsManager.RequestFlagEnableUnauthorized,
             dcId,
             ConnectionsManager.ConnectionTypeGeneric,
             true
@@ -1091,7 +1095,7 @@ object MoGramSessionImport {
                 }
             }
         }
-        AndroidUtilities.runOnUIThread(watchdog, if (attempt == 0) 8000L else 6000L)
+        AndroidUtilities.runOnUIThread(watchdog, if (attempt == 0) 15000L else 12000L)
     }
 
     private fun activate(account: Int, user: TLRPC.User) {
