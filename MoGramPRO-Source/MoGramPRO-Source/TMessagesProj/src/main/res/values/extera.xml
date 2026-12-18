@@ -1862,6 +1862,8 @@
     <string name="MoGramLoginActionHeader">Action</string>
     <string name="MoGramLoginTokenHint">Token format: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11</string>
     <string name="MoGramSessionPickFileSub">Browse for .session, .json, .zip or tdata</string>
+    <string name="MoGramSessionPickFolder">Choose a tdata folder</string>
+    <string name="MoGramSessionPickFolderSub">Pick the tdata directory itself — key_datas and account files are found automatically, with or without a local passcode</string>
     <string name="MoGramLoginTokenLabel">Token</string>
     <string name="MoGramLoginSessionLabel">Session string</string>
     <string name="MoGramLoginPaste">Paste from clipboard</string>

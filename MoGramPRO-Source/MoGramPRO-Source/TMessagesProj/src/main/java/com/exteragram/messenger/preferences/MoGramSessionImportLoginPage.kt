@@ -34,6 +34,7 @@ import org.telegram.ui.Components.OutlineTextContainerView
 interface MoGramSessionImportListener {
     fun onSessionStringEntered(session: String)
     fun onSessionFilePicked(uri: Uri)
+    fun onTdataFolderPicked(uri: Uri)
 }
 
 class MoGramSessionImportLoginPage : BaseFragment() {
@@ -150,6 +151,13 @@ class MoGramSessionImportLoginPage : BaseFragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, d(48f)
         ).apply { setMargins(-d(16f), 0, -d(16f), 0) })
 
+        val pickFolderCell = TextCell(context)
+        pickFolderCell.setTextAndIcon(getString(R.string.MoGramSessionPickFolder), R.drawable.msg_folders_archive, false)
+        pickFolderCell.setOnClickListener { pickTdataFolder() }
+        content.addView(pickFolderCell, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, d(48f)
+        ).apply { setMargins(-d(16f), 0, -d(16f), 0) })
+
         val hintView = TextView(context)
         hintView.text = getString(R.string.MoGramSessionPickFileSub)
         hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
@@ -208,6 +216,15 @@ class MoGramSessionImportLoginPage : BaseFragment() {
         }
     }
 
+    private fun pickTdataFolder() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            startActivityForResult(intent, REQUEST_CODE_TDATA_FOLDER)
+        } catch (e: Exception) {
+            FileLog.e(e)
+        }
+    }
+
     private fun submit() {
         val text = sessionField.text.toString().trim()
         if (text.isEmpty() || com.exteragram.messenger.utils.MoGramSessionImport.parseString(text) == null) {
@@ -224,6 +241,10 @@ class MoGramSessionImportLoginPage : BaseFragment() {
             if (resultCode == Activity.RESULT_OK && data != null && data.data != null) {
                 importListener?.onSessionFilePicked(data.data!!)
             }
+        } else if (requestCode == REQUEST_CODE_TDATA_FOLDER) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.data != null) {
+                importListener?.onTdataFolderPicked(data.data!!)
+            }
         }
     }
 
@@ -235,5 +256,6 @@ class MoGramSessionImportLoginPage : BaseFragment() {
     private companion object {
         const val DONE_ITEM = 1000
         const val REQUEST_CODE_FILE = 73171
+        const val REQUEST_CODE_TDATA_FOLDER = 73173
     }
 }

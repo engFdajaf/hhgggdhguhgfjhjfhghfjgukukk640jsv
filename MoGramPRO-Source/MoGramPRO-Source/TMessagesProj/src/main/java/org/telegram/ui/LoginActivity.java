@@ -1852,6 +1852,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             public void onSessionFilePicked(android.net.Uri uri) {
                 importSessionFromUri(uri, null);
             }
+
+            @Override
+            public void onTdataFolderPicked(android.net.Uri uri) {
+                importSessionFromFolder(uri, null);
+            }
         });
         presentFragment(page);
     }
@@ -1940,8 +1945,55 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         });
     }
 
+    /** MoGram PRO: import a picked tdata folder (directory tree) with password retry. */
+    private void importSessionFromFolder(android.net.Uri uri, String tdataPassword) {
+        final AlertDialog[] progressDialog = new AlertDialog[]{new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER)};
+        progressDialog[0].show();
+        com.exteragram.messenger.utils.MoGramSessionImport.importTdataFolder(this, uri, tdataPassword, (result, importedAccount, info) -> {
+            try {
+                if (progressDialog[0] != null) {
+                    progressDialog[0].dismiss();
+                    progressDialog[0] = null;
+                }
+            } catch (Exception ignore) {}
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_PASSWORD_NEEDED) {
+                showTdataPasswordDialog(uri, true);
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_OK) {
+                BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.drawable.msg_saved, AndroidUtilities.replaceTags("<b>" + LocaleController.getString(R.string.MoGramSessionDone) + "</b> " + (info != null ? info : ""))).show();
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        if (getParentActivity() instanceof LaunchActivity) {
+                            LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
+                            if (importedAccount != UserConfig.selectedAccount) {
+                                launchActivity.switchToAccount(importedAccount, true, obj -> new MainTabsActivity());
+                            }
+                        }
+                        finishFragment();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }, 600);
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_BAD_FORMAT) {
+                BulletinFactory.of(LoginActivity.this).createErrorBulletin(LocaleController.getString(R.string.MoGramSessionBadFormat)).show();
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_NO_FREE_SLOT) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionNoSlot));
+            } else if (result == com.exteragram.messenger.utils.MoGramSessionImport.RESULT_KEY_REJECTED) {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionRejected) + (info != null ? "\n\n" + info : ""));
+            } else {
+                needShowAlert(LocaleController.getString(R.string.MoGramSessionLogin), LocaleController.getString(R.string.MoGramSessionFailed) + (info != null ? "\n\n" + info : ""));
+            }
+        });
+    }
+
     /** MoGram PRO: ask for the tdata passcode and retry. */
     private void showTdataPasswordDialog(android.net.Uri uri) {
+        showTdataPasswordDialog(uri, false);
+    }
+
+    private void showTdataPasswordDialog(android.net.Uri uri, boolean folder) {
         if (getParentActivity() == null) {
             return;
         }
@@ -1959,7 +2011,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 .setView(container)
                 .setPositiveButton(LocaleController.getString(R.string.Continue), (dialog, which) -> {
                     String pass = passwordInput.getText().toString();
-                    importSessionFromUri(uri, pass == null ? "" : pass);
+                    if (folder) {
+                        importSessionFromFolder(uri, pass == null ? "" : pass);
+                    } else {
+                        importSessionFromUri(uri, pass == null ? "" : pass);
+                    }
                 })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .show();

@@ -87,8 +87,10 @@ object MoGramSessionImport {
     /** Parse a Telethon / GramJS / Pyrogram session string. */
     @JvmStatic
     fun parseString(input: String): Parsed? {
-        var raw = input.trim().replace("\\s+".toRegex(), "")
+        var raw = input.trim().removePrefix("\uFEFF").trim()
         if (raw.isEmpty()) return null
+        raw = raw.replace("\\s+".toRegex(), "")
+        raw = raw.trim('"', '\'', '`')
 
         // Telethon & GramJS prefix the payload with a version character.
         var payload: ByteArray? = null
@@ -104,6 +106,25 @@ object MoGramSessionImport {
             val whole = b64decode(raw)
             if (whole != null && (whole.size == 263 || whole.size == 275)) {
                 payload = whole
+            }
+        }
+        if (payload == null && raw.length >= 340) {
+            // Lenient scan: the string may be surrounded by junk ("Session: 1AQA...").
+            val matches = Regex("[A-Za-z0-9+/_=-]{340,}").findAll(raw)
+            for (m in matches) {
+                val candidate = m.value
+                val inner = b64decode(candidate)
+                if (inner != null && (inner.size == 263 || inner.size == 275)) {
+                    payload = inner
+                    break
+                }
+                if (candidate.isNotEmpty() && (candidate[0] == '1' || candidate[0] == '2')) {
+                    val inner2 = b64decode(candidate.substring(1))
+                    if (inner2 != null && (inner2.size == 263 || inner2.size == 275)) {
+                        payload = inner2
+                        break
+                    }
+                }
             }
         }
         if (payload == null) return null
@@ -175,25 +196,39 @@ object MoGramSessionImport {
                 val context = ApplicationLoader.applicationContext
                 val input: InputStream? = context.contentResolver.openInputStream(uri)
                 if (input != null) {
-                    val bytes = readAll(input, 256 * 1024 * 1024)
-                    input.close()
-                    if (bytes != null) {
-                        val res = parseBytes(context, bytes, guessName(uri))
+                    val buffered = java.io.BufferedInputStream(input, 128 * 1024)
+                    val head = ByteArray(4)
+                    buffered.mark(16)
+                    val headRead = buffered.read(head, 0, 4)
+                    buffered.reset()
+                    if (headRead == 4 && isZip(head)) {
+                        // Stream ZIP entries directly: no need to load the whole archive in memory.
+                        val res = parseZipStream(context, buffered)
                         if (res != null) {
-                            if (res.passwordNeeded) {
-                                passwordNeeded = true
-                            } else {
-                                parsed = res.parsed
+                            if (res.passwordNeeded) passwordNeeded = true else parsed = res.parsed
+                        }
+                    } else {
+                        val bytes = readAll(buffered, 64 * 1024 * 1024)
+                        if (bytes != null) {
+                            val res = parseBytes(context, bytes, guessName(uri))
+                            if (res != null) {
+                                if (res.passwordNeeded) {
+                                    passwordNeeded = true
+                                } else {
+                                    parsed = res.parsed
+                                }
                             }
                         }
                     }
+                    input.close()
                 }
             } catch (t: Throwable) {
                 FileLog.e(t)
             }
             val finalParsed = parsed
+            val finalPasswordNeeded = passwordNeeded
             AndroidUtilities.runOnUIThread {
-                if (passwordNeeded) {
+                if (finalPasswordNeeded) {
                     onResult.onResult(RESULT_PASSWORD_NEEDED, -1, null)
                 } else if (finalParsed == null) {
                     onResult.onResult(RESULT_BAD_FORMAT, -1, null)
@@ -303,6 +338,87 @@ object MoGramSessionImport {
     // Parsing: ZIP archives
     // ========================================================================
 
+    private fun isTdataFileName(base: String): Boolean =
+        base.startsWith("D877F783D5D3EF8C") || base.startsWith("key_datas") || base.startsWith("key_data")
+
+    /**
+     * Streaming ZIP scanner: same detection rules as parseZip but reads entries
+     * directly from the input stream and skips entries that cannot hold a session.
+     */
+    private fun parseZipStream(context: Context, input: InputStream): ParseResult? {
+        val tdataFiles = HashMap<String, ByteArray>()
+        try {
+            val zis = ZipInputStream(input)
+            var entry: ZipEntry? = zis.nextEntry
+            var scanned = 0
+            while (entry != null && scanned < 800) {
+                if (!entry.isDirectory) {
+                    val base = entry.name.substringAfterLast('/')
+                    val declaredSize = entry.size
+                    val tdataNamed = isTdataFileName(base)
+                    val sessionNamed = base.endsWith(".session") || base.endsWith(".session-journal") || base.endsWith(".json")
+                    if (declaredSize > 32L * 1024 * 1024 && !tdataNamed) {
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                        continue
+                    }
+                    val content = readAll(zis, 32 * 1024 * 1024)
+                    if (content != null) {
+                        scanned++
+                        if (tdataNamed) {
+                            tdataFiles[base] = content
+                        } else if (sessionNamed || base.endsWith(".txt") || base.endsWith(".log")) {
+                            if (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte()) {
+                                val parsed = parseSessionDbBytes(context, content)
+                                if (parsed != null) {
+                                    zis.closeEntry(); zis.close()
+                                    return ParseResult(parsed, false)
+                                }
+                            } else if (looksTextual(content)) {
+                                val text = String(content, Charsets.UTF_8).trim()
+                                var parsed = parseString(text)
+                                if (parsed == null) parsed = parseJson(content)
+                                if (parsed != null) {
+                                    zis.closeEntry(); zis.close()
+                                    return ParseResult(parsed, false)
+                                }
+                            }
+                        } else if (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte()) {
+                            val parsed = parseSessionDbBytes(context, content)
+                            if (parsed != null) {
+                                zis.closeEntry(); zis.close()
+                                return ParseResult(parsed, false)
+                            }
+                        } else if (looksTextual(content) && content.size < 2 * 1024 * 1024) {
+                            val text = String(content, Charsets.UTF_8).trim()
+                            var parsed = parseString(text)
+                            if (parsed == null) parsed = parseJson(content)
+                            if (parsed != null) {
+                                zis.closeEntry(); zis.close()
+                                return ParseResult(parsed, false)
+                            }
+                        }
+                    }
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+            zis.close()
+        } catch (t: Throwable) {
+            FileLog.e(t)
+        }
+        if (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") }) {
+            val tdata = parseTdata(tdataFiles, null)
+            if (tdata != null && tdata.first != null) {
+                return ParseResult(tdata.first, false)
+            }
+            if (tdata != null && tdata.second) {
+                return ParseResult(null, true)
+            }
+        }
+        return null
+    }
+
     private fun parseZip(context: Context, bytes: ByteArray): ParseResult? {
         val tdataFiles = HashMap<String, ByteArray>()
         var tdataPasswordNeeded = false
@@ -408,7 +524,17 @@ object MoGramSessionImport {
                     break
                 }
             }
-            val dcAny = jsonGet(obj, "dc_id", "dc", "dcId", "datacenter_id", "datacenterId", "datacenter") ?: return null
+            val dcAny = jsonGet(obj, "dc_id", "dc", "dcId", "datacenter_id", "datacenterId", "datacenter")
+            if (dcAny == null) {
+                // Some exports embed the session string instead of structured fields.
+                for (name in arrayOf("session", "session_string", "stringSession", "StringSession", "value")) {
+                    val v = obj.opt(name)
+                    if (v is String) {
+                        parseString(v)?.let { return it }
+                    }
+                }
+                return null
+            }
             val dcId = (dcAny.toString().toDoubleOrNull() ?: return null).toInt()
             if (dcId !in 1..5) return null
             val key = decodeKeyValue(jsonGet(obj, "auth_key", "authKey", "auth_key_b64", "key", "session_key")) ?: return null
@@ -511,6 +637,94 @@ object MoGramSessionImport {
             if (i >= 0) return i
         }
         return -1
+    }
+
+    // ========================================================================
+    // Parsing: Telegram Desktop tdata folder (SAF directory tree)
+    // ========================================================================
+
+    /**
+     * Import a Telegram Desktop "tdata" folder picked with ACTION_OPEN_DOCUMENT_TREE.
+     * Walks the tree collecting key_datas / D877F783D5D3EF8C* files, then parses them.
+     */
+    @JvmStatic
+    fun importTdataFolder(fragment: BaseFragment?, treeUri: Uri, tdataPassword: String?, onResult: LoginCallback) {
+        Thread {
+            var parsed: Parsed? = null
+            var passwordNeeded = false
+            try {
+                val context = ApplicationLoader.applicationContext
+                val files = HashMap<String, ByteArray>()
+                collectTdataFiles(context, treeUri, treeUri, files, 0)
+                if (files.isNotEmpty()) {
+                    val tdata = parseTdata(files, tdataPassword)
+                    if (tdata.first != null) {
+                        parsed = tdata.first
+                    } else if (tdata.second) {
+                        passwordNeeded = true
+                    }
+                }
+            } catch (t: Throwable) {
+                FileLog.e(t)
+            }
+            val finalParsed = parsed
+            val finalPasswordNeeded = passwordNeeded
+            AndroidUtilities.runOnUIThread {
+                if (finalPasswordNeeded) {
+                    onResult.onResult(RESULT_PASSWORD_NEEDED, -1, null)
+                } else if (finalParsed == null) {
+                    onResult.onResult(RESULT_BAD_FORMAT, -1, null)
+                } else {
+                    login(fragment, finalParsed, onResult)
+                }
+            }
+        }.start()
+    }
+
+    private fun collectTdataFiles(context: Context, treeUri: Uri, docUri: Uri, out: HashMap<String, ByteArray>, depth: Int) {
+        if (depth > 4 || out.size > 64) return
+        val resolver = context.contentResolver
+        val childrenUri = try {
+            android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+                docUri, android.provider.DocumentsContract.getDocumentId(docUri))
+        } catch (t: Throwable) {
+            return
+        }
+        try {
+            val projection = arrayOf(
+                android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE
+            )
+            resolver.query(childrenUri, projection, null, null, null)?.use { c ->
+                while (c.moveToNext() && out.size <= 64) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    val mime = c.getString(2)
+                    val child = try {
+                        android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                    } catch (t: Throwable) {
+                        continue
+                    }
+                    if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
+                        collectTdataFiles(context, treeUri, child, out, depth + 1)
+                    } else if (isTdataFileName(name)) {
+                        try {
+                            resolver.openInputStream(child)?.use { ins ->
+                                val content = readAll(ins, 16 * 1024 * 1024)
+                                if (content != null) {
+                                    out[name.substringAfterLast('/')] = content
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            FileLog.e(t)
+                        }
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            FileLog.e(t)
+        }
     }
 
     // ========================================================================
@@ -747,7 +961,7 @@ object MoGramSessionImport {
         cm.setDatacenterAuthKey(parsed.dcId, parsed.authKey)
         cm.moveToDatacenter(parsed.dcId)
 
-        AndroidUtilities.runOnUIThread({ sendVerify(acc, parsed.dcId, 0, fragment, onResult) }, 600)
+        AndroidUtilities.runOnUIThread({ sendVerify(acc, parsed.dcId, 0, fragment, onResult) }, 150)
     }
 
     private fun sendVerify(account: Int, dcId: Int, attempt: Int, fragment: BaseFragment?, onResult: LoginCallback) {
@@ -778,7 +992,7 @@ object MoGramSessionImport {
                     if (migrate != null && attempt < 4) {
                         val target = migrate.groupValues[2].toInt()
                         ConnectionsManager.getInstance(account).moveToDatacenter(target)
-                        AndroidUtilities.runOnUIThread({ sendVerify(account, target, attempt + 1, fragment, onResult) }, 500)
+                        AndroidUtilities.runOnUIThread({ sendVerify(account, target, attempt + 1, fragment, onResult) }, 250)
                         return@runOnUIThread
                     }
                     if (text.contains("AUTH_KEY_UNREGISTERED") || text.contains("SESSION_REVOKED") || text.contains("USER_DEACTIVATED") || text.contains("AUTH_KEY_DUPLICATED") || text.contains("SESSION_EXPIRED")) {
@@ -786,7 +1000,7 @@ object MoGramSessionImport {
                         return@runOnUIThread
                     }
                     if (attempt < 4) {
-                        AndroidUtilities.runOnUIThread({ sendVerify(account, dcId, attempt + 1, fragment, onResult) }, 1200)
+                        AndroidUtilities.runOnUIThread({ sendVerify(account, dcId, attempt + 1, fragment, onResult) }, 700)
                         return@runOnUIThread
                     }
                     onResult.onResult(RESULT_ERROR, account, text)

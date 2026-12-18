@@ -788,6 +788,8 @@
     <string name="MoGramLoginActionHeader">الإجراء</string>
     <string name="MoGramLoginTokenHint">صيغة التوكن: 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11</string>
     <string name="MoGramSessionPickFileSub">تصفح ملف .session أو .json أو .zip أو tdata</string>
+    <string name="MoGramSessionPickFolder">اختيار مجلد tdata</string>
+    <string name="MoGramSessionPickFolderSub">اختر مجلد tdata نفسه — سيتم العثور على key_datas وملفات الحساب تلقائيًا، بكلمة مرور أو بدونها</string>
     <string name="MoGramLoginTokenLabel">التوكن</string>
     <string name="MoGramLoginSessionLabel">سلسلة الجلسة</string>
     <string name="MoGramLoginPaste">لصق من الحافظة</string>
