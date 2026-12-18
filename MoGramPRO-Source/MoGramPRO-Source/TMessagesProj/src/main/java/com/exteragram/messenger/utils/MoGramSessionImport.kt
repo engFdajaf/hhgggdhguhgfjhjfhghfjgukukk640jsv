@@ -84,6 +84,9 @@ object MoGramSessionImport {
 
     private fun plausiblePort(p: Int): Boolean = p in 1..65535 && p != 0
 
+    private fun knownTelegramPort(p: Int): Boolean =
+        p == 443 || p == 80 || p == 88 || p == 5222 || p == 2048 || p == 447 || p == 8080
+
     private fun formatIp(b: ByteArray, offset: Int, len: Int): String {
         return if (len == 16) {
             val sb = StringBuilder()
@@ -161,51 +164,51 @@ object MoGramSessionImport {
         }
         if (payload == null) return null
 
-        val n = payload.size
+        val p = payload
+        val n = p.size
         val ipLen = if (n == 275) 16 else 4
         val key = ByteArray(256)
 
         if (!prefixed && n == 263) {
             // could be Pyrogram: dc(1) + test_mode(1) + key(256) + user_id(4) + is_bot(1)
-            val testMode = payload[1].toInt()
+            val testMode = p[1].toInt()
             if (testMode == 0 || testMode == 1) {
-                System.arraycopy(payload, 2, key, 0, 256)
+                System.arraycopy(p, 2, key, 0, 256)
                 var userId = 0L
-                for (i in 0 until 4) userId = (userId shl 8) or (payload[258 + i].toLong() and 0xFF)
-                val dcId = payload[0].toInt() and 0xFF
+                for (i in 0 until 4) userId = (userId shl 8) or (p[258 + i].toLong() and 0xFF)
+                val dcId = p[0].toInt() and 0xFF
                 if (dcId in 1..5) {
-                    return Parsed(dcId, key, null, 443, userId, payload[262] == 1.toByte())
+                    return Parsed(dcId, key, null, 443, userId, p[262] == 1.toByte())
                 }
             }
         }
 
-        // Telethon layout: dc(1) + ip(ipLen) + port(2 BE) + key(256)
-        run {
-            val dcId = payload[0].toInt() and 0xFF
-            if (dcId in 1..5) {
-                val port = ((payload[1 + ipLen].toInt() and 0xFF) shl 8) or (payload[2 + ipLen].toInt() and 0xFF)
-                if (plausiblePort(port)) {
-                    System.arraycopy(payload, 3 + ipLen, key, 0, 256)
-                    val ip = formatIp(payload, 1, ipLen)
-                    return Parsed(dcId, key, ip, port, 0, false)
-                }
-            }
+        // Telethon (dc first) and GramJS (key first) share the same payload length, and the
+        // discriminator byte of either layout is key material for the other — a random key
+        // byte in 1..5 would fake a dc id and yield a shifted, dead auth key. Require a real
+        // Telegram port in the strict pass; fall back to the loose checks only if neither
+        // layout matches strictly.
+        fun telethon(strict: Boolean): Parsed? {
+            val dcId = p[0].toInt() and 0xFF
+            if (dcId !in 1..5) return null
+            val port = ((p[1 + ipLen].toInt() and 0xFF) shl 8) or (p[2 + ipLen].toInt() and 0xFF)
+            if (!plausiblePort(port) || (strict && !knownTelegramPort(port))) return null
+            System.arraycopy(p, 3 + ipLen, key, 0, 256)
+            return Parsed(dcId, key, formatIp(p, 1, ipLen), port, 0, false)
+        }
+        fun gramjs(strict: Boolean): Parsed? {
+            val dcId = p[256].toInt() and 0xFF
+            if (dcId !in 1..5) return null
+            val port = ((p[257].toInt() and 0xFF) shl 8) or (p[258].toInt() and 0xFF)
+            if (!plausiblePort(port) || (strict && !knownTelegramPort(port))) return null
+            System.arraycopy(p, 0, key, 0, 256)
+            return Parsed(dcId, key, formatIp(p, 259, ipLen), port, 0, false)
         }
 
-        // GramJS layout: key(256) + dc(1) + port(2 BE) + ip(ipLen)
-        run {
-            val dcId = payload[256].toInt() and 0xFF
-            if (dcId in 1..5) {
-                val port = ((payload[257].toInt() and 0xFF) shl 8) or (payload[258].toInt() and 0xFF)
-                if (plausiblePort(port)) {
-                    System.arraycopy(payload, 0, key, 0, 256)
-                    val ip = formatIp(payload, 259, ipLen)
-                    return Parsed(dcId, key, ip, port, 0, false)
-                }
-            }
-        }
-
-        return null
+        telethon(true)?.let { return it }
+        gramjs(true)?.let { return it }
+        telethon(false)?.let { return it }
+        return gramjs(false)
     }
 
     /** Import from a content URI (file of any supported type). Runs on a background thread. */
@@ -219,18 +222,33 @@ object MoGramSessionImport {
                 val input: InputStream? = context.contentResolver.openInputStream(uri)
                 if (input != null) {
                     val buffered = java.io.BufferedInputStream(input, 128 * 1024)
+                    val pushback = java.io.PushbackInputStream(buffered, 8)
                     val head = ByteArray(4)
-                    buffered.mark(16)
-                    val headRead = buffered.read(head, 0, 4)
-                    buffered.reset()
+                    val headRead = pushback.read(head, 0, 4)
                     if (headRead == 4 && isZip(head)) {
-                        // Stream ZIP entries directly: no need to load the whole archive in memory.
-                        val res = parseZipStream(context, buffered)
-                        if (res != null) {
-                            if (res.passwordNeeded) passwordNeeded = true else parsed = res.parsed
+                        pushback.unread(head, 0, headRead)
+                        // Copy to a temp file so ZipFile can use the ZIP central directory:
+                        // candidate entries are found by name/size WITHOUT inflating anything,
+                        // so multi-hundred-MB archives parse in well under a second.
+                        val cacheDir = File(context.cacheDir, "mogram_session_import")
+                        if (!cacheDir.exists()) cacheDir.mkdirs()
+                        val temp = File(cacheDir, "import_" + System.currentTimeMillis() + "_" + (0..999).random() + ".zip")
+                        try {
+                            FileOutputStream(temp).use { out ->
+                                pushback.copyTo(out, 256 * 1024)
+                            }
+                            val res = parseZipFile(context, temp)
+                            if (res != null) {
+                                if (res.passwordNeeded) passwordNeeded = true else parsed = res.parsed
+                            }
+                        } finally {
+                            pushback.close()
+                            temp.delete()
                         }
                     } else {
-                        val bytes = readAll(buffered, 64 * 1024 * 1024)
+                        pushback.unread(head, 0, maxOf(0, headRead))
+                        val bytes = readAll(pushback, 64 * 1024 * 1024)
+                        pushback.close()
                         if (bytes != null) {
                             val res = parseBytes(context, bytes, guessName(uri))
                             if (res != null) {
@@ -242,7 +260,6 @@ object MoGramSessionImport {
                             }
                         }
                     }
-                    input.close()
                 }
             } catch (t: Throwable) {
                 FileLog.e(t)
@@ -364,8 +381,65 @@ object MoGramSessionImport {
         base.startsWith("D877F783D5D3EF8C") || base.startsWith("key_datas") || base.startsWith("key_data")
 
     /**
-     * Streaming ZIP scanner: same detection rules as parseZip but reads entries
-     * directly from the input stream and skips entries that cannot hold a session.
+     * Central-directory ZIP scan: entry names/sizes come from the directory without
+     * decompressing anything, and only candidate entries are inflated. This is what
+     * makes big tdata ZIPs (with photos/videos inside) parse almost instantly.
+     */
+    private fun parseZipFile(context: Context, file: File): ParseResult? {
+        val tdataFiles = HashMap<String, ByteArray>()
+        try {
+            java.util.zip.ZipFile(file).use { zf ->
+                val entries = zf.entries()
+                var scanned = 0
+                while (entries.hasMoreElements() && scanned < 2000) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val base = entry.name.substringAfterLast('/')
+                    val tdataNamed = isTdataFileName(base)
+                    val sessionNamed = base.endsWith(".session") || base.endsWith(".session-journal") || base.endsWith(".json")
+                    val size = entry.size
+                    if (!tdataNamed && !sessionNamed && size > 4L * 1024 * 1024) continue
+                    if (size > 64L * 1024 * 1024) continue
+                    scanned++
+                    val maxRead = if (tdataNamed) 16 * 1024 * 1024 else 32 * 1024 * 1024
+                    zf.getInputStream(entry).use { ins ->
+                        val content = readAll(ins, maxRead) ?: return@use
+                        if (tdataNamed) {
+                            tdataFiles[base] = content
+                        } else if (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte()) {
+                            val parsed = parseSessionDbBytes(context, content)
+                            if (parsed != null) {
+                                return ParseResult(parsed, false)
+                            }
+                        } else if (looksTextual(content)) {
+                            val text = String(content, Charsets.UTF_8).trim()
+                            var parsed = parseString(text)
+                            if (parsed == null) parsed = parseJson(content)
+                            if (parsed != null) {
+                                return ParseResult(parsed, false)
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            FileLog.e(t)
+        }
+        if (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") }) {
+            val tdata = parseTdata(tdataFiles, null)
+            if (tdata != null && tdata.first != null) {
+                return ParseResult(tdata.first, false)
+            }
+            if (tdata != null && tdata.second) {
+                return ParseResult(null, true)
+            }
+        }
+        return null
+    }
+
+    /**
+     * Streaming ZIP scanner: same detection rules but reads entries sequentially
+     * (used when the archive is already fully in memory).
      */
     private fun parseZipStream(context: Context, input: InputStream): ParseResult? {
         val tdataFiles = HashMap<String, ByteArray>()
@@ -756,10 +830,11 @@ object MoGramSessionImport {
         return Pair(aesKey, aesIv)
     }
 
+    /** IGE decryption: P_i = D(C_i xor P_{i-1}) xor C_{i-1}; iv[0:16] = C_0, iv[16:32] = P_0. */
     private fun igeDecrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/ECB/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
-        val x = iv.copyOfRange(0, 16)
+        var x = iv.copyOfRange(0, 16)
         var y = iv.copyOfRange(16, 32)
         val out = ByteArray(data.size)
         val block = ByteArray(16)
@@ -770,24 +845,27 @@ object MoGramSessionImport {
             val d = cipher.doFinal(din)
             for (j in 0 until 16) out[i + j] = (d[j].toInt() xor x[j].toInt()).toByte()
             y = out.copyOfRange(i, i + 16)
+            x = block.copyOf()
         }
         return out
     }
 
+    /** IGE encryption: C_i = E(P_i xor C_{i-1}) xor P_{i-1}; iv[0:16] = C_0, iv[16:32] = P_0. */
     private fun igeEncrypt(data: ByteArray, key: ByteArray, iv: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/ECB/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
         var x = iv.copyOfRange(0, 16)
-        val y = iv.copyOfRange(16, 32)
+        var y = iv.copyOfRange(16, 32)
         val out = ByteArray(data.size)
         val pin = ByteArray(16)
+        val ein = ByteArray(16)
         for (i in data.indices step 16) {
             System.arraycopy(data, i, pin, 0, 16)
-            val ein = ByteArray(16)
             for (j in 0 until 16) ein[j] = (pin[j].toInt() xor x[j].toInt()).toByte()
             val e = cipher.doFinal(ein)
             for (j in 0 until 16) out[i + j] = (e[j].toInt() xor y[j].toInt()).toByte()
             x = out.copyOfRange(i, i + 16)
+            y = pin.copyOf()
         }
         return out
     }
@@ -906,7 +984,9 @@ object MoGramSessionImport {
 
     /**
      * Log into a free account slot using the parsed session.
-     * onResult is called on the UI thread with (resultCode, account, message).
+     * The auth key is installed directly on the session's datacenter and the verify
+     * request is sent to THAT datacenter explicitly (no moveToDatacenter race, no
+     * address overrides — official endpoints always accept the same DC key).
      */
     @JvmStatic
     fun login(fragment: BaseFragment?, parsed: Parsed, onResult: LoginCallback) {
@@ -927,62 +1007,70 @@ object MoGramSessionImport {
         ConnectionsManager.getInstance(acc).cleanup(true)
 
         val cm = ConnectionsManager.getInstance(acc)
-        if (plausibleAddress(parsed.address) && parsed.port > 0) {
-            cm.applyDatacenterAddress(parsed.dcId, parsed.address, parsed.port)
-        }
         cm.setDatacenterAuthKey(parsed.dcId, parsed.authKey)
         cm.moveToDatacenter(parsed.dcId)
 
-        AndroidUtilities.runOnUIThread({ sendVerify(acc, parsed.dcId, 0, fragment, onResult) }, 150)
+        AndroidUtilities.runOnUIThread({ sendVerify(acc, parsed.dcId, 0, fragment, onResult) }, 100)
     }
 
     private fun sendVerify(account: Int, dcId: Int, attempt: Int, fragment: BaseFragment?, onResult: LoginCallback) {
         val req = TLRPC.TL_users_getUsers()
         req.id.add(TLRPC.TL_inputUserSelf())
         val answered = java.util.concurrent.atomic.AtomicBoolean(false)
-        val requestToken = ConnectionsManager.getInstance(account).sendRequest(req, { response, error ->
-            if (!answered.compareAndSet(false, true)) return@sendRequest
-            try {
-                MoGramCrashGuard.logMsg("SessionImport", "verify attempt $attempt resp=${response?.javaClass?.simpleName} err=${error?.text}")
-            } catch (t: Throwable) {
-                FileLog.e(t)
-            }
-            AndroidUtilities.runOnUIThread {
-                if (response is Vector<*>) {
-                    @Suppress("UNCHECKED_CAST")
-                    val vector = response as Vector<TLRPC.User>
-                    val user = vector.objects.firstOrNull()
-                    if (user != null) {
-                        activate(account, user)
-                        onResult.onResult(RESULT_OK, account, user.first_name)
-                    } else {
-                        onResult.onResult(RESULT_ERROR, account, null)
-                    }
-                    return@runOnUIThread
+        // Send explicitly to the session's datacenter: no dependency on the
+        // moveToDatacenter switch having completed, no default-DC detour.
+        val requestToken = ConnectionsManager.getInstance(account).sendRequest(
+            req,
+            { response, error ->
+                if (!answered.compareAndSet(false, true)) return@sendRequest
+                try {
+                    MoGramCrashGuard.logMsg("SessionImport", "verify attempt $attempt resp=${response?.javaClass?.simpleName} err=${error?.text}")
+                } catch (t: Throwable) {
+                    FileLog.e(t)
                 }
-                if (error != null) {
-                    val text = error.text ?: ""
-                    val migrate = Regex("(PHONE|NETWORK|SESSION)_MIGRATE_(\\d+)").find(text)
-                    if (migrate != null && attempt < 4) {
-                        val target = migrate.groupValues[2].toInt()
-                        ConnectionsManager.getInstance(account).moveToDatacenter(target)
-                        AndroidUtilities.runOnUIThread({ sendVerify(account, target, attempt + 1, fragment, onResult) }, 250)
+                AndroidUtilities.runOnUIThread {
+                    if (response is Vector<*>) {
+                        @Suppress("UNCHECKED_CAST")
+                        val vector = response as Vector<TLRPC.User>
+                        val user = vector.objects.firstOrNull()
+                        if (user != null) {
+                            activate(account, user)
+                            onResult.onResult(RESULT_OK, account, user.first_name)
+                        } else {
+                            onResult.onResult(RESULT_ERROR, account, null)
+                        }
                         return@runOnUIThread
                     }
-                    if (text.contains("AUTH_KEY_UNREGISTERED") || text.contains("SESSION_REVOKED") || text.contains("USER_DEACTIVATED") || text.contains("AUTH_KEY_DUPLICATED") || text.contains("SESSION_EXPIRED")) {
-                        onResult.onResult(RESULT_KEY_REJECTED, account, text)
+                    if (error != null) {
+                        val text = error.text ?: ""
+                        val migrate = Regex("(PHONE|NETWORK|SESSION)_MIGRATE_(\\d+)").find(text)
+                        if (migrate != null && attempt < 2) {
+                            val target = migrate.groupValues[2].toInt()
+                            ConnectionsManager.getInstance(account).moveToDatacenter(target)
+                            AndroidUtilities.runOnUIThread({ sendVerify(account, target, attempt + 1, fragment, onResult) }, 250)
+                            return@runOnUIThread
+                        }
+                        if (text.contains("AUTH_KEY_UNREGISTERED") || text.contains("SESSION_REVOKED") || text.contains("USER_DEACTIVATED") || text.contains("AUTH_KEY_DUPLICATED") || text.contains("SESSION_EXPIRED")) {
+                            onResult.onResult(RESULT_KEY_REJECTED, account, text)
+                            return@runOnUIThread
+                        }
+                        if (attempt < 2) {
+                            AndroidUtilities.runOnUIThread({ sendVerify(account, dcId, attempt + 1, fragment, onResult) }, 400)
+                            return@runOnUIThread
+                        }
+                        onResult.onResult(RESULT_ERROR, account, text)
                         return@runOnUIThread
                     }
-                    if (attempt < 4) {
-                        AndroidUtilities.runOnUIThread({ sendVerify(account, dcId, attempt + 1, fragment, onResult) }, 700)
-                        return@runOnUIThread
-                    }
-                    onResult.onResult(RESULT_ERROR, account, text)
-                    return@runOnUIThread
+                    onResult.onResult(RESULT_ERROR, account, null)
                 }
-                onResult.onResult(RESULT_ERROR, account, null)
-            }
-        }, ConnectionsManager.RequestFlagFailOnServerErrors)
+            },
+            null,
+            null,
+            ConnectionsManager.RequestFlagFailOnServerErrors,
+            dcId,
+            ConnectionsManager.ConnectionTypeGeneric,
+            true
+        )
         // Hard timeout: never leave the user spinning on a stalled connection.
         val watchdog = Runnable {
             if (answered.compareAndSet(false, true)) {
@@ -996,14 +1084,14 @@ object MoGramSessionImport {
                 } catch (t: Throwable) {
                     FileLog.e(t)
                 }
-                if (attempt < 4) {
+                if (attempt < 2) {
                     sendVerify(account, dcId, attempt + 1, fragment, onResult)
                 } else {
                     onResult.onResult(RESULT_ERROR, account, "timeout")
                 }
             }
         }
-        AndroidUtilities.runOnUIThread(watchdog, 10000)
+        AndroidUtilities.runOnUIThread(watchdog, if (attempt == 0) 8000L else 6000L)
     }
 
     private fun activate(account: Int, user: TLRPC.User) {
