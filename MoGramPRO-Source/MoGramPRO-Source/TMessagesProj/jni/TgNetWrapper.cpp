@@ -476,11 +476,12 @@ void setDatacenterAuthKey(JNIEnv *env, jclass c, jint instanceNum, jint datacent
     memcpy(keyBytes, bytes, (size_t) len);
     env->ReleaseByteArrayElements(keyArray, bytes, JNI_ABORT);
 
-    int64_t authKeyId = 0;
-    for (int a = 0; a < 8; a++) {
-        authKeyId = (authKeyId << 8) | (keyBytes[a] & 0xFF);
-    }
-    authKeyId &= 0x7ffffffffffffffL;
+    int64_t authKeyId;
+    // MTProto auth_key_id = the low 64 bits of SHA1(auth_key), read little-endian
+    // (same as Handshake.cpp: position(digestStart + 12); readInt64()).
+    uint8_t sha1Buffer[SHA_DIGEST_LENGTH];
+    SHA1(keyBytes, (size_t) len, sha1Buffer);
+    memcpy(&authKeyId, sha1Buffer + 12, 8);
 
     ConnectionsManager::getInstance(instanceNum).setDatacenterAuthKey((uint32_t) datacenterId, new ByteArray(keyBytes, len), authKeyId);
     delete[] keyBytes;
