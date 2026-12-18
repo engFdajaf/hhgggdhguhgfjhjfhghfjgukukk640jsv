@@ -59,6 +59,13 @@
     <string name="SgramDeveloperApiMutationConfirm">طلب مطور تنفيذ هذا التغيير. راجع الحساب والقيمة بالتحديد قبل التأكيد.</string>
     <string name="SgramDeveloperApiLogoutWarning">سيتم تسجيل خروج حساب Telegram المحدد محليًا من هذا الجهاز وحذف جلسته المحلية. ستحتاج لتسجيل الدخول مجددًا لاستخدامه. هل تريد المتابعة؟</string>
     <string name="SgramDeveloperApiExecutionDisabled">تنفيذ الأوامر غير مفعّل بعد. لا تفعّل الجسر لحسابات حقيقية قبل إكمال مراجعة الطلبات وتنفيذها محليًا.</string>
+    <string name="SgramDeveloperApiCardKey">مفتاح API للمطور</string>
+    <string name="SgramDeveloperApiCardServer">رابط خادم API</string>
+    <string name="SgramDeveloperApiCardBox">مفتاح Box العام المثبت للخادم</string>
+    <string name="SgramDeveloperApiCardSign">مفتاح التوقيع العام المثبت للخادم</string>
+    <string name="SgramDeveloperApiCopy">نسخ</string>
+    <string name="SgramDeveloperApiEdit">تعديل</string>
+    <string name="SgramDeveloperApiCopied">تم النسخ</string>
     <string name="SgramDeveloperApiBoxPinPrompt">مفتاح Box العام المثبّت للخادم (64 خانة hex)</string>
     <string name="SgramDeveloperApiSignPinPrompt">مفتاح توقيع Ed25519 العام المثبّت للخادم (64 خانة hex)</string>
     <string name="SgramSessionExportTitle">تصدير جلسة</string>
