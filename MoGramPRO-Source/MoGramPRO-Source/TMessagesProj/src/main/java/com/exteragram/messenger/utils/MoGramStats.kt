@@ -10,15 +10,15 @@ import java.net.URL
 import java.util.UUID
 
 /**
- * MoGram PRO anonymous install heartbeat: once every 24h each device posts a silent
- * message to the MoGram Telegram bot with a random per-device ID, the app version,
- * model and Android version. Unique device IDs in the chat = installed devices;
- * pings per day = active devices. No user data, no identifiers beyond a random ID.
+ * MoGram PRO anonymous install heartbeat: once every 24h each device posts a
+ * random per-device ID, the app version, model and Android version to the MoGram
+ * API server (POST /api/ping). The server stores it in SQLite and the MoGram
+ * Telegram bot shows the stats (/stats) to the admin only. No user data, no
+ * identifiers beyond a random ID.
  */
 object MoGramStats {
 
-    private const val BOT_TOKEN = "8613514591:AAEYVdSxAI4O1vckils2RcBtO89FagFkiZg"
-    private const val CHAT_ID = "8220915719"
+    private const val SERVER_BASE = MoGramUpdater.SERVER_BASE
     private const val PREFS = "mogramstats"
     private const val INTERVAL = 24L * 60 * 60 * 1000
 
@@ -37,13 +37,11 @@ object MoGramStats {
                     prefs.edit().putString("deviceId", deviceId).apply()
                 }
                 val payload = JSONObject()
-                    .put("chat_id", CHAT_ID)
-                    .put("disable_notification", true)
-                    .put("text", "📊 " + deviceId
-                        + " | v" + BuildVars.BUILD_VERSION
-                        + " | " + Build.MANUFACTURER + " " + Build.MODEL
-                        + " | Android " + Build.VERSION.RELEASE)
-                val conn = URL("https://api.telegram.org/bot$BOT_TOKEN/sendMessage").openConnection() as HttpURLConnection
+                    .put("device_id", deviceId)
+                    .put("version_code", BuildVars.BUILD_VERSION)
+                    .put("model", Build.MANUFACTURER + " " + Build.MODEL)
+                    .put("android", Build.VERSION.RELEASE)
+                val conn = URL("$SERVER_BASE/api/ping").openConnection() as HttpURLConnection
                 connection = conn
                 conn.requestMethod = "POST"
                 conn.doOutput = true

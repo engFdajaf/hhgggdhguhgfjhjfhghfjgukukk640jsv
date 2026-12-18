@@ -18,14 +18,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * MoGram PRO self-updater: checks GitHub Releases of the MoGram repo, compares the
- * release versionCode (tag "build-<N>" or "versionCode: N" in the release body) with
- * the running app, downloads the APK asset and hands it to the package installer.
+ * MoGram PRO self-updater: asks the MoGram API server for the latest release
+ * (GET /api/latest → {version_code, apk_url, notes}), compares it with the running
+ * app, downloads the APK and hands it to the package installer. Updates are
+ * published from the MoGram Telegram bot (/upload) on the same server.
  */
 object MoGramUpdater {
 
-    const val UPDATE_REPO = "engFdajaf/hhgggdhguhgfjhjfhghfjgukukk640jsv"
-    private const val API_URL = "https://api.github.com/repos/$UPDATE_REPO/releases/latest"
+    // عنوان سيرفر MoGram (HTTP مقصود — usesCleartextTraffic=true في الـmanifest)
+    const val SERVER_BASE = "http://YOUR_SERVER_IP:8000"
+    private const val API_URL = "$SERVER_BASE/api/latest"
     private const val PREFS = "mogramupdater"
 
     class UpdateInfo(val versionCode: Int, val apkUrl: String, val tagName: String, val notes: String?)
@@ -49,37 +51,19 @@ object MoGramUpdater {
                 connection = conn
                 conn.connectTimeout = 10000
                 conn.readTimeout = 15000
-                conn.setRequestProperty("Accept", "application/vnd.github+json")
                 conn.setRequestProperty("User-Agent", "MoGramPRO-Updater")
                 if (conn.responseCode != 200) {
                     error = "HTTP " + conn.responseCode
                 } else {
                     val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
                     val json = JSONObject(body)
-                    val tag = json.optString("tag_name")
-                    val releaseBody = json.optString("body")
-                    val assets = json.getJSONArray("assets")
-                    var apkUrl: String? = null
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.getJSONObject(i)
-                        if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
-                            apkUrl = asset.optString("browser_download_url")
-                            break
-                        }
-                    }
-                    if (apkUrl == null) {
-                        error = "no apk asset"
+                    val vc = json.optInt("version_code", 0)
+                    val apkUrl = json.optString("apk_url")
+                    val notes = json.optString("notes")
+                    if (vc <= 0 || apkUrl.isEmpty()) {
+                        error = "bad server response"
                     } else {
-                        var vc = Regex("build-(\\d+)").find(tag)?.groupValues?.get(1)?.toIntOrNull()
-                        if (vc == null) {
-                            vc = Regex("versionCode\\s*[:=]?\\s*(\\d+)", RegexOption.IGNORE_CASE)
-                                .find(releaseBody)?.groupValues?.get(1)?.toIntOrNull()
-                        }
-                        if (vc == null) {
-                            error = "no versionCode in release"
-                        } else {
-                            result = UpdateInfo(vc, apkUrl, tag, releaseBody)
-                        }
+                        result = UpdateInfo(vc, apkUrl, "build-$vc", notes)
                     }
                 }
             } catch (t: Throwable) {
