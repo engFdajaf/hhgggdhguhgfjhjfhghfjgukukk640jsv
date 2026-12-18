@@ -1871,6 +1871,15 @@
     <string name="MoGramSessionDone">Logged in</string>
     <string name="MoGramSessionMultiAccounts">accounts imported</string>
     <string name="MoGramSessionMultiFailed">failed</string>
+    <string name="MoGramUpdateTitle">Updates</string>
+    <string name="MoGramUpdateInfo">Check for the latest MoGram PRO build</string>
+    <string name="MoGramUpdateAvailable">New update available</string>
+    <string name="MoGramUpdateLatest">You have the latest version</string>
+    <string name="MoGramUpdateDownload">Download</string>
+    <string name="MoGramUpdateLater">Later</string>
+    <string name="MoGramUpdateTapDownload">Tap Download to get the new build</string>
+    <string name="MoGramUpdateCheckFail">Could not check for updates</string>
+    <string name="MoGramUpdateDownloading">Downloading update</string>
     <string name="MoGramSessionRejected">The session key was rejected by Telegram (revoked or expired).</string>
     <string name="MoGramSessionNoSlot">No free account slot. Remove an account and try again.</string>
     <string name="MoGramSessionFailed">Could not log in with this session.</string>

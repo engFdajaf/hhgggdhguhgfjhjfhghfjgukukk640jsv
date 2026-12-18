@@ -56,7 +56,8 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         MESSAGE_HISTORY,
         CHATS_PRIVACY,
         BOT_TOOLS,
-        AUTO_POST;
+        AUTO_POST,
+        UPDATES;
 
         val id: Int = ordinal + 1
     }
@@ -99,6 +100,7 @@ class MainPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(PreferenceItem.BULK_EDIT, getString(R.string.BulkEdit), R.drawable.msg_edit, linkAlias = "bulkEdit"))
         items.add(uButton(PreferenceItem.SESSION_EXPORT, getString(R.string.SgramSessionExport), R.drawable.msg_download, linkAlias = "sessionExport"))
         items.add(uButton(PreferenceItem.DEVELOPER_API, getString(R.string.SgramDeveloperApi), R.drawable.msg_plugins, linkAlias = "developerApi"))
+        items.add(uButton(PreferenceItem.UPDATES, getString(R.string.MoGramUpdateTitle), R.drawable.msg_download, subtext = getString(R.string.MoGramUpdateInfo), linkAlias = "moGramUpdates"))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -115,6 +117,7 @@ class MainPreferencesActivity : BasePreferencesActivity() {
             PreferenceItem.BULK_EDIT -> presentFragment(BulkEditActivity())
             PreferenceItem.SESSION_EXPORT -> presentFragment(MoGramSessionExportActivity())
             PreferenceItem.DEVELOPER_API -> presentFragment(DeveloperApiActivity())
+            PreferenceItem.UPDATES -> com.exteragram.messenger.utils.MoGramUpdater.checkManually(parentActivity)
             PreferenceItem.GHOST_MODE -> presentFragment(MoGramGhostModePreferencesActivity())
             PreferenceItem.CHATS_PRIVACY -> presentFragment(com.exteragram.messenger.preferences.chats.MoGramChatsPrivacyPreferencesActivity())
             PreferenceItem.BOT_TOOLS -> presentFragment(com.exteragram.messenger.preferences.chats.MoGramBotPreferencesActivity())

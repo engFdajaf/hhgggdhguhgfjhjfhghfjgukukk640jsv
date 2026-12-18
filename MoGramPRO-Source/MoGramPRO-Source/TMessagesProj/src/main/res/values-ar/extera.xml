@@ -798,6 +798,15 @@
     <string name="MoGramSessionDone">تم تسجيل الدخول</string>
     <string name="MoGramSessionMultiAccounts">حسابات تم استيرادها</string>
     <string name="MoGramSessionMultiFailed">فشلت</string>
+    <string name="MoGramUpdateTitle">التحديثات</string>
+    <string name="MoGramUpdateInfo">فحص آخر إصدار من MoGram PRO</string>
+    <string name="MoGramUpdateAvailable">تحديث جديد متاح</string>
+    <string name="MoGramUpdateLatest">لديك أحدث نسخة</string>
+    <string name="MoGramUpdateDownload">تنزيل</string>
+    <string name="MoGramUpdateLater">لاحقًا</string>
+    <string name="MoGramUpdateTapDownload">اضغط تنزيل للحصول على النسخة الجديدة</string>
+    <string name="MoGramUpdateCheckFail">تعذر التحقق من التحديثات</string>
+    <string name="MoGramUpdateDownloading">جارٍ تنزيل التحديث</string>
     <string name="MoGramSessionRejected">تم رفض مفتاح الجلسة من تليجرام (ملغاة أو منتهية).</string>
     <string name="MoGramSessionNoSlot">لا توجد فتحة حساب فارغة. أزل حساباً وأعد المحاولة.</string>
     <string name="MoGramSessionFailed">تعذر تسجيل الدخول بهذه الجلسة.</string>
