@@ -27,13 +27,36 @@ object MoGramUpdater {
 
     // عنوان سيرفر MoGram (HTTP مقصود — usesCleartextTraffic=true في الـmanifest)
     const val SERVER_BASE = "http://YOUR_SERVER_IP:8000"
+
+    // السر المشترك مع السيرفر — يُستخدم للتحقق من توقيع استجابة /api/latest
+    // (HMAC-SHA256) ولتوقيع النبضات، فيرفض التطبيق أي استجابة معدّلة على الشبكة.
+    const val API_SECRET = "3a9ce36d74641debc202aa1c7cc7573d"
+
     private const val API_URL = "$SERVER_BASE/api/latest"
     private const val PREFS = "mogramupdater"
 
-    class UpdateInfo(val versionCode: Int, val apkUrl: String, val tagName: String, val notes: String?)
+    class UpdateInfo(
+        val versionCode: Int,
+        val apkUrl: String,
+        val tagName: String,
+        val notes: String?,
+        val sha256: String = "",
+        val mandatory: Boolean = false
+    )
 
     fun interface CheckCallback {
         fun onResult(info: UpdateInfo?, error: String?)
+    }
+
+    private fun hmacSign(data: String): String {
+        return try {
+            val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+            mac.init(javax.crypto.spec.SecretKeySpec(API_SECRET.toByteArray(), "HmacSHA256"))
+            mac.doFinal(data.toByteArray()).joinToString("") { "%02x".format(it) }
+        } catch (t: Throwable) {
+            FileLog.e(t)
+            ""
+        }
     }
 
     private fun currentVersionCode(): Int = BuildVars.BUILD_VERSION
@@ -59,11 +82,19 @@ object MoGramUpdater {
                     val json = JSONObject(body)
                     val vc = json.optInt("version_code", 0)
                     val apkUrl = json.optString("apk_url")
+                    val sha = json.optString("sha256")
                     val notes = json.optString("notes")
+                    val mandatory = json.optInt("mandatory", 0) == 1
+                    val rcvSign = json.optString("sign")
                     if (vc <= 0 || apkUrl.isEmpty()) {
                         error = "bad server response"
+                    } else if (rcvSign.isEmpty() ||
+                        !hmacSign("$vc|$apkUrl|$sha|$notes|${if (mandatory) 1 else 0}")
+                            .equals(rcvSign, ignoreCase = true)
+                    ) {
+                        error = "invalid response signature"
                     } else {
-                        result = UpdateInfo(vc, apkUrl, "build-$vc", notes)
+                        result = UpdateInfo(vc, apkUrl, "build-$vc", notes, sha, mandatory)
                     }
                 }
             } catch (t: Throwable) {
@@ -134,7 +165,10 @@ object MoGramUpdater {
             dialog.setPositiveButton(LocaleController.getString(R.string.MoGramUpdateDownload)) { _, _ ->
                 downloadAndInstall(activity, info)
             }
-            dialog.setNegativeButton(LocaleController.getString(R.string.MoGramUpdateLater), null)
+            if (!info.mandatory) {
+                dialog.setNegativeButton(LocaleController.getString(R.string.MoGramUpdateLater), null)
+            }
+            dialog.setCancelable(!info.mandatory)
             dialog.show()
         } catch (t: Throwable) {
             FileLog.e(t)
@@ -211,6 +245,17 @@ object MoGramUpdater {
                         errorText = "download truncated"
                         file.delete()
                         file = null
+                    } else if (info.sha256.isNotEmpty()) {
+                        val digest = java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(file.inputStream().use { it.readBytes() })
+                        val hex = digest.joinToString("") { "%02x".format(it) }
+                        if (!hex.equals(info.sha256, ignoreCase = true)) {
+                            errorText = "integrity check failed"
+                            file.delete()
+                            file = null
+                        } else {
+                            ok = true
+                        }
                     } else {
                         ok = true
                     }

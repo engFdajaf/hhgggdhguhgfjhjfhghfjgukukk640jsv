@@ -36,11 +36,18 @@ object MoGramStats {
                     deviceId = UUID.randomUUID().toString().substring(0, 8)
                     prefs.edit().putString("deviceId", deviceId).apply()
                 }
+                val ts = System.currentTimeMillis() / 1000
+                val canonical = "$deviceId|${BuildVars.BUILD_VERSION}|$ts"
+                val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+                mac.init(javax.crypto.spec.SecretKeySpec(MoGramUpdater.API_SECRET.toByteArray(), "HmacSHA256"))
+                val sign = mac.doFinal(canonical.toByteArray()).joinToString("") { "%02x".format(it) }
                 val payload = JSONObject()
                     .put("device_id", deviceId)
                     .put("version_code", BuildVars.BUILD_VERSION)
                     .put("model", Build.MANUFACTURER + " " + Build.MODEL)
                     .put("android", Build.VERSION.RELEASE)
+                    .put("ts", ts)
+                    .put("sign", sign)
                 val conn = URL("$SERVER_BASE/api/ping").openConnection() as HttpURLConnection
                 connection = conn
                 conn.requestMethod = "POST"
