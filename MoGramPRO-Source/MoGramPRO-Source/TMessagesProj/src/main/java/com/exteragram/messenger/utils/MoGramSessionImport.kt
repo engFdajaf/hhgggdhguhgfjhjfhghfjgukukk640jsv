@@ -84,6 +84,38 @@ object MoGramSessionImport {
 
     private fun plausiblePort(p: Int): Boolean = p in 1..65535 && p != 0
 
+    private fun formatIp(b: ByteArray, offset: Int, len: Int): String {
+        return if (len == 16) {
+            val sb = StringBuilder()
+            for (g in 0 until 8) {
+                if (g > 0) sb.append(':')
+                sb.append(Integer.toHexString(((b[offset + g * 2].toInt() and 0xFF) shl 8) or (b[offset + g * 2 + 1].toInt() and 0xFF)))
+            }
+            sb.toString()
+        } else {
+            buildString {
+                for (i in 0 until len) {
+                    if (i > 0) append('.')
+                    append(b[offset + i].toInt() and 0xFF)
+                }
+            }
+        }
+    }
+
+    /** Only apply addresses exported with the session when they are routable —
+     *  loopback/private/proxy leftovers would stall the connection. */
+    private fun plausibleAddress(addr: String?): Boolean {
+        if (addr.isNullOrEmpty()) return false
+        val a = addr.trim()
+        if (a.isEmpty() || a == "::1" || a.equals("localhost", true)) return false
+        if (a.startsWith("127.") || a.startsWith("10.") || a.startsWith("192.168.") || a.startsWith("169.254.") || a.startsWith("0.")) return false
+        if (a.startsWith("172.")) {
+            val second = a.split(".").getOrNull(1)?.toIntOrNull()
+            if (second != null && second in 16..31) return false
+        }
+        return true
+    }
+
     /** Parse a Telethon / GramJS / Pyrogram session string. */
     @JvmStatic
     fun parseString(input: String): Parsed? {
@@ -154,12 +186,7 @@ object MoGramSessionImport {
                 val port = ((payload[1 + ipLen].toInt() and 0xFF) shl 8) or (payload[2 + ipLen].toInt() and 0xFF)
                 if (plausiblePort(port)) {
                     System.arraycopy(payload, 3 + ipLen, key, 0, 256)
-                    val ip = buildString {
-                        for (i in 0 until ipLen) {
-                            if (i > 0) append('.')
-                            append(payload[1 + i].toInt() and 0xFF)
-                        }
-                    }
+                    val ip = formatIp(payload, 1, ipLen)
                     return Parsed(dcId, key, ip, port, 0, false)
                 }
             }
@@ -172,12 +199,7 @@ object MoGramSessionImport {
                 val port = ((payload[257].toInt() and 0xFF) shl 8) or (payload[258].toInt() and 0xFF)
                 if (plausiblePort(port)) {
                     System.arraycopy(payload, 0, key, 0, 256)
-                    val ip = buildString {
-                        for (i in 0 until ipLen) {
-                            if (i > 0) append('.')
-                            append(payload[259 + i].toInt() and 0xFF)
-                        }
-                    }
+                    val ip = formatIp(payload, 259, ipLen)
                     return Parsed(dcId, key, ip, port, 0, false)
                 }
             }
@@ -362,7 +384,12 @@ object MoGramSessionImport {
                         entry = zis.nextEntry
                         continue
                     }
-                    val content = readAll(zis, 32 * 1024 * 1024)
+                    val maxRead = when {
+                        tdataNamed -> 16 * 1024 * 1024
+                        sessionNamed -> 32 * 1024 * 1024
+                        else -> 4 * 1024 * 1024
+                    }
+                    val content = readAll(zis, maxRead)
                     if (content != null) {
                         scanned++
                         if (tdataNamed) {
@@ -419,62 +446,7 @@ object MoGramSessionImport {
         return null
     }
 
-    private fun parseZip(context: Context, bytes: ByteArray): ParseResult? {
-        val tdataFiles = HashMap<String, ByteArray>()
-        var tdataPasswordNeeded = false
-        try {
-            val zis = ZipInputStream(ByteArrayInputStream(bytes))
-            var entry: ZipEntry? = zis.nextEntry
-            var scanned = 0
-            while (entry != null && scanned < 400) {
-                if (!entry.isDirectory) {
-                    val base = entry.name.substringAfterLast('/')
-                    val content = readAll(zis, 64 * 1024 * 1024)
-                    if (content != null) {
-                        scanned++
-                        // SQLite session files
-                        if (base.endsWith(".session") || (content.size > 100 && content[0] == 'S'.code.toByte() && content[1] == 'Q'.code.toByte() && content[2] == 'L'.code.toByte())) {
-                            val parsed = parseSessionDbBytes(context, content)
-                            if (parsed != null) {
-                                zis.closeEntry(); zis.close()
-                                return ParseResult(parsed, false)
-                            }
-                        }
-                        // JSON / string content
-                        if (looksTextual(content)) {
-                            val text = String(content, Charsets.UTF_8).trim()
-                            var parsed = parseString(text)
-                            if (parsed == null) parsed = parseJson(content)
-                            if (parsed != null) {
-                                zis.closeEntry(); zis.close()
-                                return ParseResult(parsed, false)
-                            }
-                        }
-                        // tdata files (key_datas / D877F783D5D3EF8C*)
-                        if (base.startsWith("D877F783D5D3EF8C") || base.startsWith("key_datas") || base.startsWith("key_data")) {
-                            tdataFiles[base] = content
-                        }
-                    }
-                }
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-            zis.close()
-        } catch (t: Throwable) {
-            FileLog.e(t)
-        }
-        if (tdataFiles.containsKey("key_datas") || tdataFiles.keys.any { it.startsWith("key_data") }) {
-            val tdata = parseTdata(tdataFiles, null)
-            if (tdata != null && tdata.first != null) {
-                return ParseResult(tdata.first, false)
-            }
-            if (tdata != null && tdata.second) {
-                // password-protected tdata
-                return ParseResult(null, true)
-            }
-        }
-        return null
-    }
+    private fun parseZip(context: Context, bytes: ByteArray): ParseResult? = parseZipStream(context, ByteArrayInputStream(bytes))
 
     // ========================================================================
     // Parsing: JSON session files
@@ -955,7 +927,7 @@ object MoGramSessionImport {
         ConnectionsManager.getInstance(acc).cleanup(true)
 
         val cm = ConnectionsManager.getInstance(acc)
-        if (parsed.address != null && !parsed.address.isEmpty() && parsed.port > 0) {
+        if (plausibleAddress(parsed.address) && parsed.port > 0) {
             cm.applyDatacenterAddress(parsed.dcId, parsed.address, parsed.port)
         }
         cm.setDatacenterAuthKey(parsed.dcId, parsed.authKey)
@@ -967,7 +939,9 @@ object MoGramSessionImport {
     private fun sendVerify(account: Int, dcId: Int, attempt: Int, fragment: BaseFragment?, onResult: LoginCallback) {
         val req = TLRPC.TL_users_getUsers()
         req.id.add(TLRPC.TL_inputUserSelf())
-        ConnectionsManager.getInstance(account).sendRequest(req, { response, error ->
+        val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+        val requestToken = ConnectionsManager.getInstance(account).sendRequest(req, { response, error ->
+            if (!answered.compareAndSet(false, true)) return@sendRequest
             try {
                 MoGramCrashGuard.logMsg("SessionImport", "verify attempt $attempt resp=${response?.javaClass?.simpleName} err=${error?.text}")
             } catch (t: Throwable) {
@@ -1009,6 +983,27 @@ object MoGramSessionImport {
                 onResult.onResult(RESULT_ERROR, account, null)
             }
         }, ConnectionsManager.RequestFlagFailOnServerErrors)
+        // Hard timeout: never leave the user spinning on a stalled connection.
+        val watchdog = Runnable {
+            if (answered.compareAndSet(false, true)) {
+                try {
+                    ConnectionsManager.getInstance(account).cancelRequest(requestToken, false)
+                } catch (t: Throwable) {
+                    FileLog.e(t)
+                }
+                try {
+                    MoGramCrashGuard.logMsg("SessionImport", "verify attempt $attempt TIMEOUT")
+                } catch (t: Throwable) {
+                    FileLog.e(t)
+                }
+                if (attempt < 4) {
+                    sendVerify(account, dcId, attempt + 1, fragment, onResult)
+                } else {
+                    onResult.onResult(RESULT_ERROR, account, "timeout")
+                }
+            }
+        }
+        AndroidUtilities.runOnUIThread(watchdog, 10000)
     }
 
     private fun activate(account: Int, user: TLRPC.User) {
